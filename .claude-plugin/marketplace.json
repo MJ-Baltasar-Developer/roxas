@@ -1,0 +1,8 @@
+{
+  "name": "roxas",
+  "owner": { "name": "MJ-Baltasar-Developer" },
+  "description": "The Roxas workflow plugin.",
+  "plugins": [
+    { "name": "roxas", "source": "./", "description": "Document-first workflow with model-matched subagents and a live 3D world." }
+  ]
+}

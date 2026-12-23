@@ -1,0 +1,112 @@
+// Turns hook events into the state the world draws. No drawing here, so it can be tested in Node.
+export const ROLES = {
+  orchestrator: { name: 'Orchestrator', place: 'Clock tower', color: 0xffc56b },
+  researcher: { name: 'Researcher', place: 'Library', color: 0x6fb7ff },
+  builder: { name: 'Builder', place: 'Forge', color: 0xff8a4c },
+  writer: { name: 'Writer', place: 'Study', color: 0x7fdc9a },
+  formatter: { name: 'Formatter', place: 'Press', color: 0xffe066 },
+  evaluator: { name: 'Evaluator', place: 'Watchtower', color: 0xc79bff },
+  scout: { name: 'Scout', place: 'Camp', color: 0x5fe0d0 },
+  guest: { name: 'Guest', place: 'Camp', color: 0xff9ec4 },
+};
+
+export const roleOf = type => {
+  const m = /^roxas:(\w+)$/.exec(type || '');
+  return m && m[1] !== 'orchestrator' && ROLES[m[1]] ? m[1] : 'guest';
+};
+export const modelName = id => {
+  const m = /(opus|sonnet|haiku|fable)(?:-(\d+)(?:-(\d{1,2}))?(?!\d))?/i.exec(id || '');
+  return m ? m[1][0].toUpperCase() + m[1].slice(1).toLowerCase() + (m[2] ? ` ${m[2]}${m[3] ? '.' + m[3] : ''}` : '') : '';
+};
+export function toolKind(tool = '') {
+  if (/^(Read|Grep|Glob)$/.test(tool)) return 'read';
+  if (/^(Edit|Write|NotebookEdit)$/.test(tool)) return 'write';
+  if (/^(Bash|PowerShell)$/.test(tool)) return 'run';
+  if (/^Web/.test(tool)) return 'web';
+  if (/^(Agent|Task)$/.test(tool)) return 'delegate';
+  return 'other';
+}
+export function describe(tool, d) {
+  const verb = { read: 'Reading', write: 'Writing', run: 'Running a command', web: 'Searching the web', delegate: 'Sending out an agent' }[toolKind(tool)];
+  if (tool === 'Skill') return `Using ${d || 'a skill'}`;
+  if (tool === 'SubagentHandback') return 'Reporting back';
+  if (!verb) return `Using ${(tool || 'a tool').replace(/^mcp__.*__/, '').replace(/[_-]/g, ' ')}`;
+  return ['read', 'write'].includes(toolKind(tool)) ? `${verb} ${d || 'files'}` : verb;
+}
+
+export const newWorld = () => ({ agents: new Map(), log: [], waiting: [], calls: 0, finished: 0 });
+
+function agent(w, ev, main) {
+  const id = main ? `main:${ev.s}` : ev.a;
+  let a = w.agents.get(id);
+  if (!a) {
+    a = { id, session: ev.s, role: main ? 'orchestrator' : roleOf(ev.k), type: main ? 'main chat' : ev.k || 'agent', project: ev.p || '',
+      model: '', task: '', doing: main ? 'Listening' : 'Waking up', state: main ? 'idle' : 'working', calls: 0, fails: 0, start: ev.t, last: ev.t, end: 0 };
+    w.agents.set(id, a);
+  }
+  a.last = ev.t;
+  if (ev.m) a.model = modelName(ev.m) || a.model;
+  return a;
+}
+function log(w, ev, a, text) {
+  w.log.push({ t: ev.t, role: a.role, text });
+  if (w.log.length > 200) w.log.splice(0, 100);
+}
+
+/** Applies one event and returns what the drawing should react to, or null. */
+export function apply(w, ev) {
+  if (!ev || !ev.s || !ev.e) return null;
+  const main = !ev.a;
+  if (ev.e === 'SubagentStart') {
+    if (main) return null;
+    const known = w.agents.get(ev.a);
+    const a = agent(w, ev, false);
+    if (known) { if (!known.end) return null; a.state = 'working'; a.end = 0; a.doing = 'Back to work'; }
+    if (!a.task) {
+      const i = w.waiting.findIndex(x => x.s === ev.s && x.k === ev.k);
+      if (i >= 0) a.task = w.waiting.splice(i, 1)[0].d;
+    }
+    log(w, ev, a, `${ROLES[a.role].name} arrived${a.task ? `: ${a.task}` : ''}`);
+    return { kind: 'arrive', id: a.id };
+  }
+  if (ev.e === 'SubagentStop') {
+    const a = ev.a && w.agents.get(ev.a);
+    if (!a || a.end) return null;       // Claude Code's own helper agents also send this event.
+    if (ev.m) a.model = modelName(ev.m) || a.model;
+    a.state = 'done'; a.end = ev.t; a.doing = 'Finished'; w.finished++;
+    log(w, ev, a, `${ROLES[a.role].name} finished after ${a.calls} step${a.calls === 1 ? '' : 's'}`);
+    return { kind: 'finish', id: a.id };
+  }
+  // Hooks run side by side, so a tool event can land just after its agent finished.
+  if (!main && w.agents.get(ev.a)?.end) return null;
+  const a = agent(w, ev, main);
+  if (ev.e === 'PreToolUse') {
+    a.state = 'working'; a.calls++; w.calls++;
+    a.doing = describe(ev.tool, ev.d);
+    if (toolKind(ev.tool) === 'delegate' && ev.d) w.waiting.push({ s: ev.s, k: ev.child, d: ev.d });
+    if (w.waiting.length > 50) w.waiting.shift();
+    return { kind: 'tool', id: a.id, tool: toolKind(ev.tool) };
+  }
+  if (ev.e === 'PostToolUse') {         // Only Agent calls: this links the task label to the exact agent.
+    const child = ev.childId && w.agents.get(ev.childId);
+    if (child && ev.d) child.task = ev.d;
+    return null;
+  }
+  if (ev.e === 'PostToolUseFailure') {
+    a.fails++;
+    log(w, ev, a, `${ROLES[a.role].name} hit an error (${ev.tool || 'tool'})`);
+    return { kind: 'fail', id: a.id };
+  }
+  if (main && ev.e === 'UserPromptSubmit') { a.state = 'working'; a.doing = 'Thinking'; return { kind: 'prompt', id: a.id }; }
+  if (main && ev.e === 'Stop') { a.state = 'idle'; a.doing = 'Waiting for you'; return { kind: 'rest', id: a.id }; }
+  return null;
+}
+
+/** Drops agents that finished a while ago, and main chats that have been quiet for two hours. */
+export function prune(w, now, keepMs = 12_000) {
+  const gone = [];
+  for (const a of w.agents.values()) {
+    if ((a.end && now - a.end > keepMs) || now - a.last > 2 * 3_600_000) { w.agents.delete(a.id); gone.push(a.id); }
+  }
+  return gone;
+}

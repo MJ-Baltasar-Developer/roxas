@@ -1,0 +1,49 @@
+{
+  "installer": "skills@1.12.2",
+  "packs": {
+    "core": {
+      "for": "Every project",
+      "sources": [
+        { "repo": "mattpocock/skills", "ref": "688f28b1fffc493a91d0d92f4a41ec1a8a853194", "license": "MIT",
+          "skills": {
+            "grilling": "Interview rounds for Chapter 1",
+            "domain-modeling": "Shared glossary and decision records",
+            "codebase-design": "Module design vocabulary, used by tdd",
+            "research": "Research from primary sources",
+            "prototype": "Throwaway builds for the testing ground",
+            "tdd": "Test-first building",
+            "diagnosing-bugs": "Structured debugging" } },
+        { "repo": "obra/superpowers", "ref": "522986dabe61efd8bee711a6ffe30df679cf6195", "license": "MIT",
+          "skills": { "verification-before-completion": "Proof before saying done" } },
+        { "repo": "tt-a1i/archify", "ref": "bca5338f3ebe355b2c99fa9d6012dd661fe83450", "license": "Apache-2.0",
+          "skills": { "archify": "Architecture, flow and data diagrams" } }
+      ]
+    },
+    "web": {
+      "for": "Websites and app screens",
+      "sources": [
+        { "repo": "nextlevelbuilder/ui-ux-pro-max-skill", "ref": "96cb393334889490f551333ebbc0257852df712e", "license": "MIT",
+          "skills": { "ui-ux-pro-max": "Styles, palettes, fonts and UX rules" } },
+        { "repo": "anthropics/skills", "ref": "719bc4d770751e89b8937629f83a2f87bcdef070", "license": "See each skill's LICENSE.txt",
+          "skills": { "frontend-design": "Distinctive visual design", "webapp-testing": "Browser testing with Playwright" } }
+      ]
+    },
+    "research": {
+      "for": "Formal research with checked citations",
+      "sources": [
+        { "repo": "KalarisLabs/research-agent-skills", "ref": "a7fbcf85e26e9a1604e9e54ab6ca81421ff4a9b4", "license": "MIT",
+          "skills": { "literature-review": "Logged search and synthesis", "citation-verification": "Checks that references are real" } }
+      ]
+    },
+    "codebase": {
+      "for": "Large or unfamiliar existing code",
+      "note": "Its first scan reads the whole project and can use many tokens. It adds hooks that run at session start and after shell commands, and checks GitHub for updates. Leave auto-update off.",
+      "plugins": [{ "marketplace": "KnowifyLab/Understand-Anything", "plugin": "understand-anything@understand-anything", "about": "Interactive code map" }]
+    },
+    "games": {
+      "for": "2D game art",
+      "note": "Needs a SpriteCook account. Install from https://github.com/SpriteCook/skills or https://github.com/SpriteCook/claude-plugin.",
+      "manual": { "spritecook-workflow-essentials": "Sprites, tilesets and animation (SpriteCook)" }
+    }
+  }
+}

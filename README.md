@@ -24,7 +24,7 @@ Small fixes skip the chapters. Each project keeps its documents in `docs/roxas/`
 Needs Claude Code, Node.js 22 or later, and git. The PDF step also needs Edge, Chrome, or Chromium.
 
 ```bash
-claude plugin marketplace add <owner>/<repo>
+claude plugin marketplace add MJ-Baltasar-Developer/roxas
 claude plugin install roxas@roxas
 ```
 

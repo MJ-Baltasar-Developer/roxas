@@ -47,7 +47,7 @@ const id = createHash('sha256').update(`${process.pid}-${Date.now()}-${Math.rand
 const index = readFileSync(join(here, 'index.html'), 'utf8').replace(/\r\n/g, '\n');
 const map = index.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1];
 const csp = `default-src 'none'; script-src 'self' 'sha256-${createHash('sha256').update(map).digest('base64')}'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'`;
-const files = { '/app.js': 'app.js', '/state.js': 'state.js', '/demo.js': 'demo.js', '/three.module.js': 'vendor/three.module.js', '/three.core.js': 'vendor/three.core.js', '/OrbitControls.js': 'vendor/OrbitControls.js' };
+const files = { '/app.js': 'app.js', '/state.js': 'state.js', '/demo.js': 'demo.js', '/life.js': 'life.js', '/music.js': 'music.js', '/three.module.js': 'vendor/three.module.js', '/three.core.js': 'vendor/three.core.js', '/OrbitControls.js': 'vendor/OrbitControls.js' };
 
 const clients = new Set();
 let recent = [], offset = 0, tail = '', lastSeen = Date.now();

@@ -103,7 +103,7 @@ test('server: live events reach the page, other hosts are refused, stop cleans u
   const child = spawn(process.execPath, [join(root, 'world/server.mjs'), '--project', d, '--port', '0'], { env });
   t.after(() => child.kill());
   const url = await new Promise((ok, no) => { child.stdout.on('data', b => { const m = /http:\S+/.exec(b); if (m) ok(m[0]); }); child.on('exit', () => no(new Error('exited'))); });
-  for (const p of ['', 'app.js', 'state.js', 'demo.js', 'three.module.js', 'three.core.js', 'OrbitControls.js', 'project']) assert.equal((await fetch(url + p)).status, 200, p);
+  for (const p of ['', 'app.js', 'state.js', 'demo.js', 'life.js', 'music.js', 'three.module.js', 'three.core.js', 'OrbitControls.js', 'project']) assert.equal((await fetch(url + p)).status, 200, p);
   assert.equal((await fetch(url + '../hooks/record.mjs')).status, 404);
   assert.equal((await fetch(url + 'stop', { method: 'POST' })).status, 405);
   const port = new URL(url).port;

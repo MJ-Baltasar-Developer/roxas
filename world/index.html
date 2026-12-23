@@ -22,6 +22,8 @@
   #log { font-size: 12px; color: var(--soft) } #log li { margin: 3px 0; overflow-wrap: anywhere }
   #demo { background: #ffc56b; color: #2b1a3a; font-weight: 600; border-radius: 4px; padding: 3px 8px; margin: 8px 0 }
   #error { position: absolute; inset: auto 16px 16px auto; max-width: 340px; background: #5b1f2e; padding: 10px 14px; border-radius: 8px }
+  #sound { display: flex; align-items: center; gap: 12px; margin-top: 10px } #sound input { flex: 1; min-width: 0; accent-color: #ffc56b }
+  #music { font: inherit; color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 5px 12px; cursor: pointer } #music[aria-pressed="true"] { background: #ffc56b; color: #2b1a3a; font-weight: 600 }
   [hidden] { display: none !important }
   @media (max-width: 700px) { aside { top: auto; bottom: 8px; left: 8px; right: 8px; width: auto; max-height: 38vh } }
 </style>
@@ -34,6 +36,8 @@
   <h1 id="name">Roxas world</h1>
   <p class="sub" id="link">Connecting</p>
   <p id="demo" hidden>Demo: sample activity, not real</p>
+  <div id="sound"><button type="button" id="music" aria-pressed="false">Music off</button><input type="range" id="volume" min="0" max="100" aria-label="Volume"></div>
+  <p class="sub" id="hint" hidden>Click anywhere to start the music</p>
   <h2>Chapters</h2><ul id="chapters"></ul><p class="sub" id="tasks"></p>
   <h2>Who is here</h2><ul id="agents"></ul>
   <h2>Recent</h2><ul id="log"></ul>

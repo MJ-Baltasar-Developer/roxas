@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { OrbitControls } from '/OrbitControls.js';
 import { ROLES, apply, newWorld, prune } from '/state.js';
 import { demoProject, playDemo } from '/demo.js';
+import { createLife } from '/life.js';
+import { createMusic } from '/music.js';
 
 const $ = id => document.getElementById(id);
 const demo = new URLSearchParams(location.search).has('demo');
@@ -142,12 +144,15 @@ order.forEach((role, i) => {
   places[role] = { group: g, angle: a };
   sign(ROLES[role].place, g.position.clone().setY(role === 'evaluator' ? 9 : 5));
 });
+const trees = [];
 for (let i = 0; i < 22; i++) {
   const a = (i + 0.5) / 22 * 6.283, near = order.some((_, k) => Math.abs(((a - k / 6 * 6.283 + 9.425) % 6.283) - Math.PI) < 0.24);
   if (near) continue;
   const r = 19 + (i * 7 % 5) * 0.7, x = Math.cos(a) * r, z = Math.sin(a) * r, s = 0.8 + (i * 5 % 4) * 0.15;
-  add(scene, G.cyl(0.15 * s, 0.22 * s, 1.2 * s, 5), wood, x, 0.5 * s, z); add(scene, G.ball(1.05 * s, 0), mat(i % 3 ? 0xc96a4a : 0xe09a52), x, 1.9 * s, z);
+  add(scene, G.cyl(0.15 * s, 0.22 * s, 1.2 * s, 5), wood, x, 0.5 * s, z); trees.push(add(scene, G.ball(1.05 * s, 0), mat(i % 3 ? 0xc96a4a : 0xe09a52), x, 1.9 * s, z));
 }
+
+const life = createLife({ scene, places, trees, calm });
 
 // ---------- Characters: gray at first, gaining their own colour as they work ----------
 const bodies = new Map();
@@ -194,6 +199,7 @@ const head = b => b.g.position.clone().add(new THREE.Vector3(0, 2.2, 0));
 
 function react(fx, live) {
   if (!fx) return;
+  if (live) music?.effect(fx.kind);
   const a = world.agents.get(fx.id); if (!a || !renderer) return;
   const b = bodies.get(fx.id) || makeBody(a);
   if (!live) { b.g.position.copy(b.target); return; }
@@ -202,6 +208,36 @@ function react(fx, live) {
   if (fx.kind === 'fail') { b.shake = 1; spark(head(b), 0xff4d5e); }
   if (fx.kind === 'finish') { b.leaving = true; b.target = new THREE.Vector3(b.slot % 2 ? -3 : 3, 0.2, 4.6); spark(head(b), ROLES[b.role].color, new THREE.Vector3(0, 10, 0)); }
 }
+
+// ---------- Sound ----------
+// Browsers allow sound only after a click or key press, so the music waits for the first one.
+let music, audio;
+const saved = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
+const keep = (k, x) => { try { localStorage.setItem(k, x); } catch {} };
+let wanted = saved('roxas-music', 'on') === 'on';
+const workers = () => [...world.agents.values()].filter(a => a.role !== 'orchestrator' && a.state === 'working').length;
+const level = () => 2.6 * ($('volume').value / 100) ** 1.6;
+function showSound() {
+  const on = !!music && wanted;
+  $('music').textContent = on ? 'Music on' : 'Music off'; $('music').setAttribute('aria-pressed', String(on));
+  $('hint').hidden = !wanted || !!music;
+}
+function startMusic() {
+  if (!wanted) return;
+  if (!music) { try { audio = new AudioContext(); music = createMusic(audio); } catch { wanted = false; } }
+  audio?.resume(); music?.volume(level()); showSound();
+}
+$('volume').value = saved('roxas-volume', '55');
+$('volume').addEventListener('input', () => { keep('roxas-volume', $('volume').value); if (wanted) music?.volume(level()); });
+$('music').addEventListener('click', e => { e.stopPropagation(); wanted = !(music && wanted); keep('roxas-music', wanted ? 'on' : 'off'); if (wanted) startMusic(); else { music?.volume(0); setTimeout(() => { if (!wanted) audio?.suspend(); }, 400); } showSound(); });
+for (const type of ['pointerup', 'keydown']) addEventListener(type, e => { if (!music && !$('music').contains(e.target)) startMusic(); });
+let lastHour = new Date().getHours();
+setInterval(() => {
+  const hour = new Date().getHours();
+  if (music && wanted && audio.state === 'running') { music.plan(workers()); if (hour !== lastHour) music.effect('bell'); }
+  lastHour = hour;
+}, 400);
+showSound();
 
 // ---------- Side panel ----------
 function item(parent, build) { const li = document.createElement('li'); build(li); parent.append(li); }
@@ -282,6 +318,7 @@ function frame(now) {
     s.m.position.lerpVectors(s.from, s.to, k); s.m.position.y += Math.sin(k * Math.PI) * s.arc; s.m.material.opacity = 1 - k * k;
     if (k >= 1) { scene.remove(s.m); s.m.material.dispose(); sparks.splice(i, 1); }
   }
+  life.update(dt, t, { builder: [...world.agents.values()].some(a => a.role === 'builder' && a.state === 'working') });
   const d = new Date(), min = d.getMinutes() + d.getSeconds() / 60;
   for (const [p, hour] of hands) p.rotation.z = -(hour ? (d.getHours() % 12 + min / 60) / 12 : min / 60) * Math.PI * 2;
   controls.update(); renderer.render(scene, camera); placeLabels();

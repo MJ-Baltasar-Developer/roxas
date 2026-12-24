@@ -16,6 +16,7 @@ const project = resolve(opt('--project') || '.');
 const IDLE_MS = 30 * 60_000;
 
 function openBrowser(url) {
+  if (process.env.ROXAS_BROWSER === 'none') return;
   const [c, a] = process.platform === 'win32' ? ['rundll32', ['url.dll,FileProtocolHandler', url]]
     : process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
   spawn(c, a, { detached: true, stdio: 'ignore' }).on('error', () => {}).unref();
@@ -38,7 +39,9 @@ if (has('--stop')) {
 if (old && resolve(old.project) === project) {
   const url = `http://127.0.0.1:${old.port}/${suffix}`;
   console.log(`Roxas world is already open: ${url}`);
-  if (has('--open')) openBrowser(url);
+  // --auto, from the session hook, opens a page only if none is open.
+  const viewers = has('--auto') ? await fetch(`http://127.0.0.1:${old.port}/viewers`).then(r => r.text()).catch(() => '') : '';
+  if (has('--open') || viewers === '0') openBrowser(url);
   process.exit(0);
 }
 if (old) { console.error(`The world is open for another project (${old.project}). Run with --stop first.`); process.exit(1); }
@@ -86,6 +89,7 @@ const server = http.createServer((req, res) => {
   if (req.method !== 'GET') { res.writeHead(405).end(); return; }
   if (path === '/') return send('text/html; charset=utf-8', index);
   if (path === '/id') return send('text/plain', id);
+  if (path === '/viewers') return send('text/plain', String(clients.size));
   if (path === '/project') return send('application/json', JSON.stringify(readProject(project)));
   if (path === '/events') {
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', 'cross-origin-resource-policy': 'same-origin' });
@@ -122,6 +126,6 @@ server.on('listening', () => {
   }, 30_000);
   const url = `http://127.0.0.1:${port}/${suffix}`;
   console.log(`Roxas world: ${url}`);
-  if (has('--open')) openBrowser(url);
+  if (has('--open') || has('--auto')) openBrowser(url);
 });
 server.listen(Number(opt('--port') || 4813), '127.0.0.1');

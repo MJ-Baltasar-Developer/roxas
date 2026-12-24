@@ -98,6 +98,26 @@ test('the recorder is silent and records nothing while the world is closed', t =
   writeFileSync(join(d, 'world.json'), '{}');
   assert.equal(hook(d, 'not json').status, 0);
 });
+test('a session opens the world only for a person in a Roxas project', async t => {
+  const home = tmp(t), d = tmp(t), flag = join(home, 'world.json'), wait = ms => new Promise(ok => setTimeout(ok, ms));
+  const base = { ...process.env, ROXAS_HOME: home, ROXAS_BROWSER: 'none', ROXAS_WORLD: '', CLAUDE_PROJECT_DIR: d, CLAUDE_CODE_ENTRYPOINT: 'cli', CLAUDE_CODE_REMOTE: '' };
+  const start = (env = {}, input = '{"source":"startup"}') => {
+    const r = spawnSync(process.execPath, [join(root, 'hooks/open-world.mjs')], { input, env: { ...base, ...env }, encoding: 'utf8' });
+    assert.deepEqual([r.status, r.stdout, r.stderr], [0, '', '']);
+  };
+  start();
+  mkdirSync(join(d, 'docs/roxas'), { recursive: true }); writeFileSync(join(d, 'docs/roxas/STATUS.md'), '');
+  start({ ROXAS_WORLD: 'off' }); start({ CLAUDE_CODE_ENTRYPOINT: 'sdk-cli' }); start({ CLAUDE_CODE_REMOTE: 'true' }); start({}, '{"source":"compact"}'); start({}, 'not json');
+  await wait(1000);
+  assert.ok(!existsSync(flag));
+  t.after(() => spawnSync(process.execPath, [join(root, 'world/server.mjs'), '--stop'], { env: base }));
+  start();
+  for (let i = 0; i < 50 && !existsSync(flag); i++) await wait(100);
+  const before = readFileSync(flag, 'utf8'), { port } = JSON.parse(before);
+  assert.equal(await (await fetch(`http://127.0.0.1:${port}/viewers`)).text(), '0');
+  start(); await wait(1000);
+  assert.equal(readFileSync(flag, 'utf8'), before, 'the open world is reused');
+});
 test('server: live events reach the page, other hosts are refused, stop cleans up', async t => {
   const d = tmp(t), env = { ...process.env, ROXAS_HOME: d };
   const child = spawn(process.execPath, [join(root, 'world/server.mjs'), '--project', d, '--port', '0'], { env });

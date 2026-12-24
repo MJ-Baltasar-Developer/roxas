@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import http from 'node:http';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { toEvent } from '../hooks/event.mjs';
-import { apply, modelName, newWorld, prune, roleOf } from '../world/state.js';
+import { apply, asleep, modelName, newWorld, prune, roleOf } from '../world/state.js';
 import { TRACKS, compose, playlist } from '../world/song.js';
 import { readProject } from '../world/project.mjs';
 
@@ -72,6 +72,24 @@ test('Roxas stands in the world before anyone works, and becomes the first chat'
 
 const hook = (home, input) => spawnSync(process.execPath, [join(root, 'hooks/record.mjs')], { input, env: { ...process.env, ROXAS_HOME: home }, encoding: 'utf8' });
 const payload = JSON.stringify({ session_id: 's', hook_event_name: 'PreToolUse', tool_name: 'Read', tool_input: { file_path: 'a.ts' } });
+test('the lead falls asleep after ten quiet minutes, and wakes for a message', () => {
+  const w = newWorld(0), min = 60_000, ev = (t, e) => apply(w, { t, s: 's', e }), sleeps = t => asleep(w.agents.get('lead'), t);
+  assert.ok(!sleeps(9 * min)); assert.ok(sleeps(11 * min));
+  ev(12 * min, 'UserPromptSubmit'); assert.ok(!sleeps(60 * min), 'never while working');
+  ev(61 * min, 'Stop'); assert.ok(!sleeps(70 * min)); assert.ok(sleeps(72 * min));
+});
+test('a closed chat leaves with its helpers, and late events do not bring it back', () => {
+  const w = newWorld(0), ev = (s, e, x) => apply(w, { t: 1000, s, e, ...x });
+  ev('one', 'UserPromptSubmit'); ev('two', 'UserPromptSubmit'); ev('two', 'SubagentStart', { a: 'h', k: 'roxas:builder' }); ev('one', 'SubagentStart', { a: 'k', k: 'roxas:scout' });
+  assert.deepEqual(ev('two', 'SessionEnd'), { kind: 'close', ids: ['main:two', 'h'] });
+  assert.equal(ev('two', 'PreToolUse', { tool: 'Read' }), null); assert.equal(ev('two', 'PreToolUse', { a: 'h', tool: 'Read' }), null);
+  assert.deepEqual(prune(w, 20_000), ['main:two', 'h']); assert.ok(w.agents.has('k') && !asleep(w.agents.get('lead'), 1000));
+  ev('two', 'UserPromptSubmit'); assert.equal(w.agents.get('main:two').state, 'working', 'reopening brings it back');
+  ev('one', 'SessionEnd'); assert.ok(asleep(w.agents.get('lead'), Date.now()));
+  assert.equal(ev('one', 'Stop'), null); assert.equal(w.agents.get('lead').session, '');
+  ev('three', 'UserPromptSubmit'); assert.equal(w.agents.get('lead').session, 'three', 'the next chat wakes him');
+  const { hooks } = JSON.parse(readFileSync(join(root, 'hooks/hooks.json'), 'utf8')); assert.ok(!hooks.SessionEnd[0].hooks[0].async, 'must finish before the chat is gone');
+});
 test('every piece stays in key, fits its bars, and is new each time', () => {
   for (const track of TRACKS) {
     const versions = new Set();
@@ -112,7 +130,7 @@ test('the lead changes look between waiting and working', async () => {
   assert.equal(lead.wear(true, false), true); const work = shown(); assert.notEqual(work, rest);
   assert.equal(lead.wear(true, true), false); assert.notEqual(shown(), work, 'helpers bring the lantern');
   assert.equal(lead.wear(false, false), true); assert.equal(shown(), rest);
-  lead.move(1, false, false, true); assert.equal(lead.arms.length, 2);
+  lead.move(1, false, false, true); const awake = shown(); lead.move(1, false, false, true, true); assert.notEqual(shown(), awake, 'a different picture while asleep'); lead.move(1, false, false, true); assert.equal(shown(), awake); assert.equal(lead.arms.length, 2);
 });
 test('the recorder is silent and records nothing while the world is closed', t => {
   const d = tmp(t);
@@ -142,7 +160,9 @@ test('a session opens the world only for a person in a Roxas project', async t =
   for (let i = 0; i < 50 && !existsSync(flag); i++) await wait(100);
   const before = readFileSync(flag, 'utf8'), { port } = JSON.parse(before);
   assert.equal(await (await fetch(`http://127.0.0.1:${port}/viewers`)).text(), '0');
-  start(); await wait(1000);
+  // Started directly, so the test waits until it is finished. Through the hook it could outlive the clean-up.
+  const again = spawnSync(process.execPath, [join(root, 'world/server.mjs'), '--project', d, '--auto'], { env: base, encoding: 'utf8', timeout: 20_000 });
+  assert.equal(again.status, 0); assert.match(again.stdout, /already open/);
   assert.equal(readFileSync(flag, 'utf8'), before, 'the open world is reused');
 });
 test('server: live events reach the page, other hosts are refused, stop cleans up', async t => {

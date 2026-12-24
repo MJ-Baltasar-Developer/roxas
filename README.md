@@ -127,7 +127,7 @@ The world opens by itself when you start or resume a session in a project Roxas 
 
 ![The Roxas world at rest: Silim sits at the edge of the island, waiting](docs/images/resting.png)
 
-Your main chat appears as **Silim**, an original character named after *takipsilim*, the Filipino word for twilight. He sits at the island's edge with a chili ice cream while he waits for you, and gears up when there is work to do. His helpers are hooded figures, each with their own hood, markings, and height. They arrive gray and gain color as they work, and their color and tool show their role. Visitors, such as Claude Code's built-in agents, come without hoods.
+Your main chat appears as **Silim**, an original character named after *takipsilim*, the Filipino word for twilight. He sits at the island's edge with a chili ice cream while he waits for you, and gears up when there is work to do. After ten quiet minutes, or when you close the chat, he falls asleep beside his lantern until you return. Other chats leave the island when you close them. His helpers are hooded figures, each with their own hood, markings, and height. They arrive gray and gain color as they work, and their color and tool show their role. Visitors, such as Claude Code's built-in agents, come without hoods.
 
 The soundtrack is original: six pieces, composed anew each time they play and shuffled so they do not loop. It starts at your first click, fills in as more helpers work, and has volume and Next controls. If your system asks for reduced motion, the scenery stays still.
 

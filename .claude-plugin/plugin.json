@@ -1,7 +1,7 @@
 {
   "name": "roxas",
   "displayName": "Roxas",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "Learn existing and connected repos, continue earlier work, or document first and build second: five chapters, sprints, a testing ground, model-matched subagents, and a live 3D view of them working.",
   "author": { "name": "MJ-Baltasar-Developer" },
   "license": "MIT",

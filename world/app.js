@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from '/OrbitControls.js';
-import { ROLES, apply, newWorld, prune, whoIs } from '/state.js';
+import { ROLES, apply, asleep, newWorld, prune, whoIs } from '/state.js';
 import { demoProject, playDemo } from '/demo.js';
 import { createLife } from '/life.js';
 import { createLead } from '/lead.js';
@@ -199,9 +199,11 @@ const head = b => b.g.position.clone().add(new THREE.Vector3(0, 2.2, 0));
 
 function react(fx, live) {
   if (!fx) return;
+  if (fx.kind === 'close') { for (const id of fx.ids) if (bodies.has(id)) { const b = bodies.get(id); b.leaving = true; b.target = new THREE.Vector3(b.slot % 2 ? -3 : 3, 0.2, 4.6); } return; }
   if (live) music?.effect(fx.kind);
   const a = world.agents.get(fx.id); if (!a || !renderer) return;
   const b = bodies.get(fx.id) || makeBody(a);
+  if (b.leaving && !a.end) { b.leaving = false; b.target = home(b.role, b.slot); }
   if (!live) { b.g.position.copy(b.target); return; }
   if (fx.kind === 'arrive') { b.leaving = false; b.target = home(b.role, b.slot); }
   if (fx.kind === 'tool') { b.pulse = 1; spark(head(b), TOOL[fx.tool]); }
@@ -244,6 +246,7 @@ showSound();
 // ---------- Side panel ----------
 function item(parent, build) { const li = document.createElement('li'); build(li); parent.append(li); }
 const text = (tag, cls, s) => { const e = document.createElement(tag); if (cls) e.className = cls; e.textContent = s; return e; };
+const doingNow = a => (asleep(a, Date.now()) ? 'Asleep' : a.doing);
 function panel() {
   $('name').textContent = project.name;
   $('chapters').replaceChildren();
@@ -258,12 +261,12 @@ function panel() {
     li.append(dot, text('strong', '', who), text('span', 'sub', a.model ? `  ${a.model}` : ''));
     if (a.role === 'orchestrator' && a.project) li.append(text('div', 'sub', a.project));
     if (a.task) li.append(text('div', 'sub', a.task));
-    li.append(text('div', 'sub', `${a.doing} · ${a.calls} step${a.calls === 1 ? '' : 's'}${a.fails ? `, ${a.fails} error${a.fails === 1 ? '' : 's'}` : ''}`));
+    li.append(text('div', 'sub', `${doingNow(a)} · ${a.calls} step${a.calls === 1 ? '' : 's'}${a.fails ? `, ${a.fails} error${a.fails === 1 ? '' : 's'}` : ''}`));
   });
   $('log').replaceChildren();
   for (const l of world.log.slice(-8).reverse()) item($('log'), li => { li.textContent = l.text; });
 }
-let dirty = true;
+let dirty = true, wasAsleep = false;
 const greet = () => { if (renderer && !bodies.has('lead')) makeBody(world.agents.get('lead')); };
 greet();
 function take(ev, live) { react(apply(world, ev), live); dirty = true; }
@@ -282,7 +285,7 @@ if (demo) {
   const load = () => fetch('/project').then(r => r.json()).then(p => { project = p; dirty = true; }).catch(() => {});
   load(); setInterval(load, 5000);
 }
-setInterval(() => { for (const id of prune(world, Date.now())) { removeBody(id); dirty = true; } if (dirty) { dirty = false; panel(); } }, 250);
+setInterval(() => { for (const id of prune(world, Date.now())) { removeBody(id); dirty = true; } const s = asleep(world.agents.get('lead'), Date.now()); if (s !== wasAsleep) { wasAsleep = s; dirty = true; } if (dirty) { dirty = false; panel(); } }, 250);
 
 // ---------- Animation ----------
 function resize() { if (!renderer) return; renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); if (innerWidth > 700) camera.setViewOffset(innerWidth, innerHeight, -150, 0, innerWidth, innerHeight); else camera.clearViewOffset(); }
@@ -313,15 +316,17 @@ function frame(now) {
     if (b.wear) {
       const helpers = busy && [...world.agents.values()].some(x => x.session === a.session && x.role !== 'orchestrator' && !x.end);
       if (b.wear(busy, helpers)) for (let i = 0; i < 6; i++) spark(head(b), busy ? 0x5fc4cc : 0xffc56b);
-      b.move(t, moving, busy, calm);
-      b.sit = (b.sit ?? 0) + ((busy || moving ? 0 : 1) - (b.sit ?? 0)) * Math.min(1, dt * 5);
+      const night = asleep(a, Date.now());
+      b.move(t, moving, busy, calm, night);
+      b.low = (b.low ?? 0) + ((night && !moving ? 1.9 : 0) - (b.low ?? 0)) * Math.min(1, dt * 4);
+      b.sit = (b.sit ?? 0) + ((busy || moving || night ? 0 : 1) - (b.sit ?? 0)) * Math.min(1, dt * 5);
       b.g.position.y -= b.sit * (b.hip * 1.25 + 0.05);
     } else { b.paint(own, b.pulse); b.stride(t, moving, calm); }
     if (b.leaving && !moving) { b.fade = Math.max(0.001, b.fade - dt * 0.9); b.g.scale.setScalar(b.fade); b.tag.el.style.opacity = b.fade < 0.6 ? 0 : 1; } else if (!b.leaving && b.fade < 1) { b.fade = 1; b.g.scale.setScalar(b.role === 'orchestrator' ? 1.25 : 1); b.tag.el.style.opacity = 1; }
-    b.tag.pos.copy(b.g.position); b.tag.pos.y += b.role === 'orchestrator' ? 3.5 : 2.7;
+    b.tag.pos.copy(b.g.position); b.tag.pos.y += (b.role === 'orchestrator' ? 3.5 : 2.7) - (b.low ?? 0);
     const who = whoIs(a) + (a.model ? ` · ${a.model}` : '');
     if (b.name.textContent !== who) b.name.textContent = who;
-    if (b.doing.textContent !== a.doing) b.doing.textContent = a.doing;
+    const doing = doingNow(a); if (b.doing.textContent !== doing) b.doing.textContent = doing;
   }
   for (let i = sparks.length - 1; i >= 0; i--) {
     const s = sparks[i]; s.age += dt; const k = Math.min(1, s.age / s.life);

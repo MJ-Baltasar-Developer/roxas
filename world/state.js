@@ -36,8 +36,10 @@ export function describe(tool, d) {
 }
 
 // Silim, the lead, is always there. The first chat that shows activity takes his place, so he never stands twice for one chat.
-const resting = () => ({ id: 'lead', session: '', role: 'orchestrator', type: 'main chat', project: '', model: '', task: '', doing: 'Waiting for you', state: 'idle', calls: 0, fails: 0, start: 0, last: 0, end: 0 });
-export const newWorld = () => ({ agents: new Map([['lead', resting()]]), log: [], waiting: [], calls: 0, finished: 0 });
+const resting = (last = 0) => ({ id: 'lead', session: '', role: 'orchestrator', type: 'main chat', project: '', model: '', task: '', doing: 'Waiting for you', state: 'idle', calls: 0, fails: 0, start: 0, last, end: 0 });
+export const newWorld = (now = Date.now()) => ({ agents: new Map([['lead', resting(now)]]), closed: new Set(), log: [], waiting: [], calls: 0, finished: 0 });
+/** The lead sleeps after ten quiet minutes, or at once when his chat closes. */
+export const asleep = (a, now) => a.id === 'lead' && a.state === 'idle' && now - a.last > 600_000;
 
 function agent(w, ev, main) {
   const lead = w.agents.get('lead');
@@ -58,10 +60,28 @@ function log(w, ev, a, text) {
   if (w.log.length > 200) w.log.splice(0, 100);
 }
 
+/** A closed chat leaves with its helpers. The lead stays on the island and goes to sleep. */
+function close(w, ev) {
+  w.closed.add(ev.s);
+  w.waiting = w.waiting.filter(x => x.s !== ev.s);
+  const ids = [];
+  for (const a of w.agents.values()) {
+    if (a.session !== ev.s || a.end) continue;
+    if (a.id === 'lead') { w.agents.set('lead', resting()); continue; }
+    a.state = 'done'; a.end = ev.t; a.doing = 'Leaving'; ids.push(a.id);
+  }
+  return { kind: 'close', ids };
+}
+
 /** Applies one event and returns what the drawing should react to, or null. */
 export function apply(w, ev) {
   if (!ev || !ev.s || !ev.e) return null;
   const main = !ev.a;
+  if (main && ev.e === 'SessionEnd') return close(w, ev);
+  if (w.closed.has(ev.s)) {             // Late events do not bring a closed chat back. Opening it again does.
+    if (!main || !['SessionStart', 'UserPromptSubmit'].includes(ev.e)) return null;
+    w.closed.delete(ev.s); w.agents.delete(`main:${ev.s}`);
+  }
   if (ev.e === 'SubagentStart') {
     if (main) return null;
     const known = w.agents.get(ev.a);

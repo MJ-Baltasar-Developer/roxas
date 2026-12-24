@@ -77,6 +77,13 @@ export function createLead() {
   put(head, cyl(0.345, 0.345, 0.05, 18), ink, 0, 0.17, -0.01, duty);
   for (const s of [-1, 1]) { put(head, cyl(0.085, 0.095, 0.08, 12), brass, s * 0.1, 0.19, 0.32, duty).rotation.x = Math.PI / 2; put(head, cyl(0.065, 0.065, 0.02, 12), glow, s * 0.1, 0.19, 0.365, duty).rotation.x = Math.PI / 2; }
 
+  // For the night: a small blanket, and the lantern turned low beside him.
+  const night = [], ember = mat(0xffb55c, 0.5), eyes = head.children.filter(o => o.material === ink && o.geometry.type === 'IcosahedronGeometry');
+  const outer = new THREE.Group(); outer.add(g);
+  const cover = put(g, ball(0.5), plum, 0, 0.72, 0, night); cover.scale.set(0.95, 1.15, 0.8); const edge = put(g, cyl(0.44, 0.45, 0.08), orange, 0, 1.06, 0, night); edge.scale.z = 0.84;
+  const low = pivot(outer, 1.5, 0, 0.1); night.push(low);
+  put(low, cyl(0.14, 0.14, 0.05, 6), brass, 0, 0.03); put(low, cyl(0.11, 0.11, 0.2, 6), ember, 0, 0.15); put(low, cyl(0.06, 0.13, 0.08, 6), brass, 0, 0.29); put(low, ring(0.09, 0.02), brass, 0, 0.4);
+  let nap = 0;
   let onDuty = null;
   /** Dresses for the moment. Returns true when the look changed. */
   function wear(working, helpers) {
@@ -87,16 +94,26 @@ export function createLead() {
     for (const o of duty) o.visible = working;
     return !first;
   }
-  function move(t, moving, busy, calm) {
+  function move(t, moving, busy, calm, asleep = false) {
+    const down = asleep && !busy && !moving; nap = calm ? +down : nap + (down - nap) * 0.07;
+    g.rotation.z = nap * Math.PI / 2; g.position.set(nap * 0.95, nap * 0.34, nap * -0.55);
+    for (const o of night) o.visible = down; for (const o of eyes) o.scale.y = down ? 0.18 : 1;
+    treat.visible = !down && !onDuty;
     const quiet = calm ? 0 : 1, sitting = !busy && !moving;
     legs.forEach((p, i) => { p.rotation.x = moving ? quiet * Math.sin(t * 9 + i * Math.PI) * 0.6 : sitting ? -1.2 + quiet * Math.sin(t * 1.3 + i * 2) * 0.13 : 0; });
     arms[1].rotation.z = 0; treat.rotation.x = 0;
     head.rotation.y = quiet * (busy ? 0 : Math.sin(t * 0.5) * 0.3); head.rotation.z = quiet * Math.sin(t * 0.8) * 0.04;
     if (!sitting) return;
+    if (down) { // curled up on his side, breathing slowly
+      const breath = quiet * Math.sin(t * 1.1);
+      legs[0].rotation.x = -0.95; legs[1].rotation.x = -0.8; arms[0].rotation.x = -0.9; arms[1].rotation.x = -0.7; head.rotation.y = 0; head.rotation.z = 0;
+      cover.scale.set(0.95 + breath * 0.02, 1.15, 0.8 + breath * 0.03); ember.emissiveIntensity = 0.5 + breath * 0.12;
+      return;
+    }
     // Resting: one hand on the ground, the other brings the ice cream up now and then, while he looks out and thinks.
     const bite = quiet * Math.max(0, Math.sin(t * 0.45)) ** 3;
     arms[0].rotation.x = 0.35; arms[1].rotation.x = -1 - bite * 0.75; arms[1].rotation.z = -0.15 - bite * 0.55; treat.rotation.x = -arms[1].rotation.x;
   }
-  wear(false, false);
-  return { g, arms, wear, move, hip: 0.74 };
+  wear(false, false); for (const o of night) o.visible = false;
+  return { g: outer, arms, wear, move, hip: 0.74 };
 }

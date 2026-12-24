@@ -85,7 +85,7 @@ Restart Claude Code afterwards. If the 3D world is open, close it first with `/r
 | `/roxas:pdf` | Combines the chapters into one PDF |
 | `/roxas:setup` | Shows and installs optional skill packs |
 
-Chapters are optional. Small fixes and existing projects do not need them. Project documents are kept in `docs/roxas/`.
+Chapters are optional. Small fixes and existing projects do not need them. Project documents are kept in `docs/roxas/`. The status page there also keeps up to five lessons from past reviews, which later plans and sprints follow, and a list of work for later.
 
 ## How it works
 
@@ -117,7 +117,7 @@ To change a model, edit `agents/<name>.md`.
 <details>
 <summary><b>More about optional skills</b></summary>
 
-`/roxas:setup` offers packs for every project, websites, research, large codebases, and 2D game art. They are listed in `catalog/skills.json` and pinned to exact commits. They are third-party code, so look at what you install. To update one, review the new version and change its `ref`.
+`/roxas:setup` offers packs for every project, websites, research, large codebases, and 2D game art. They are listed in `catalog/skills.json` and pinned to exact commits. They are third-party code, so look at what you install. With the website pack, `/roxas:evaluate` also checks changed screens for problems such as missing labels. To update one, review the new version and change its `ref`.
 
 </details>
 

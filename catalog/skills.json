@@ -25,7 +25,9 @@
         { "repo": "nextlevelbuilder/ui-ux-pro-max-skill", "ref": "96cb393334889490f551333ebbc0257852df712e", "license": "MIT",
           "skills": { "ui-ux-pro-max": "Styles, palettes, fonts and UX rules" } },
         { "repo": "anthropics/skills", "ref": "719bc4d770751e89b8937629f83a2f87bcdef070", "license": "See each skill's LICENSE.txt",
-          "skills": { "frontend-design": "Distinctive visual design", "webapp-testing": "Browser testing with Playwright" } }
+          "skills": { "frontend-design": "Distinctive visual design", "webapp-testing": "Browser testing with Playwright" } },
+        { "repo": "erkamyaman/unslop-anything", "ref": "8d23bbf9f3dbe877ebd1f934147da6d534c17b06", "license": "MIT",
+          "skills": { "unslop-anything": "Screen review, used by /roxas:evaluate" } }
       ]
     },
     "research": {

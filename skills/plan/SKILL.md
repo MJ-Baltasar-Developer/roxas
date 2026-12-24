@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Plan: Chapters 2 and 3
 
-Read `docs/roxas/STATUS.md` and `01-problem.md`. If Chapter 1 is not ticked, stop and point to `/roxas:start`.
+Read `docs/roxas/STATUS.md` and `01-problem.md`. If Chapter 1 is not ticked, stop and point to `/roxas:start`. Apply the Lessons in `STATUS.md` to the plan, and check whether anything under Later belongs in it.
 
 ## Chapter 2: related work
 1. List the questions research must answer (usually 2 to 4): similar products, known approaches, technical limits.

@@ -19,3 +19,11 @@ The one exact thing to do next.
 
 ## Waiting on the user
 None.
+
+## Later
+Agreed work that is not next. One line each, starting with when: a date, or an event such as "after 1.0".
+None.
+
+## Lessons
+At most 5. One line each: what to do, and why.
+None yet.

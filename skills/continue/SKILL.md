@@ -20,6 +20,7 @@ Only read until the user picks the next step.
    - **Done:** what is finished, and whether it was tested.
    - **Half done:** by repo, with file links, including anything not committed or not pushed.
    - **Next:** one recommended step, and what else to check in the connected repos.
+   - **Due:** items under Later in `STATUS.md` whose date or event has come. Compare dates with today and events with git. Leave this out if nothing is due.
    - **Not sure:** what you could not tell. Never fill a gap with a guess stated as fact.
 6. Ask the user to confirm or correct the next step, then do it the way this project already works.
 

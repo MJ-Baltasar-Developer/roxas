@@ -245,12 +245,11 @@ const text = (tag, cls, s) => { const e = document.createElement(tag); if (cls) 
 function panel() {
   $('name').textContent = project.name;
   $('chapters').replaceChildren();
-  if (!project.chapters.length) item($('chapters'), li => { li.textContent = 'No chapters yet. Run /roxas:start.'; });
+  if (!project.chapters.length) item($('chapters'), li => { li.textContent = 'No chapters here. They are optional.'; });
   for (const c of project.chapters) item($('chapters'), li => { li.className = c.done ? 'done' : ''; li.textContent = `${c.done ? '✓' : '○'} ${c.n}. ${c.title}`; });
   const t = project.tasks; $('tasks').textContent = t.todo + t.doing + t.done ? `Tasks: ${t.done} done, ${t.doing} in progress, ${t.todo} to do` : '';
   lamps.forEach((l, i) => { const on = project.chapters.find(c => c.n === i + 1)?.done; l.material.color.set(on ? 0xffc56b : 0x6d5a78); l.material.emissive.set(on ? 0xffa030 : 0); l.material.emissiveIntensity = on ? 1.1 : 0; });
   $('agents').replaceChildren();
-  if (!world.agents.size) item($('agents'), li => { li.className = 'sub'; li.textContent = 'Nobody yet. Activity shows here when Claude works.'; });
   for (const a of world.agents.values()) item($('agents'), li => {
     const dot = text('span', 'dot', ''); dot.style.background = css(ROLES[a.role].color);
     const who = a.role === 'guest' ? a.type : ROLES[a.role].name;
@@ -263,6 +262,8 @@ function panel() {
   for (const l of world.log.slice(-8).reverse()) item($('log'), li => { li.textContent = l.text; });
 }
 let dirty = true;
+const greet = () => { if (renderer && !bodies.has('lead')) makeBody(world.agents.get('lead')); };
+greet();
 function take(ev, live) { react(apply(world, ev), live); dirty = true; }
 
 // ---------- Data ----------
@@ -272,7 +273,7 @@ if (demo) {
 } else {
   let live = false;
   const es = new EventSource('/events');
-  es.addEventListener('reset', () => { live = false; for (const id of [...bodies.keys()]) removeBody(id); world = newWorld(); dirty = true; });
+  es.addEventListener('reset', () => { live = false; for (const id of [...bodies.keys()]) removeBody(id); world = newWorld(); greet(); dirty = true; });
   es.addEventListener('ready', () => { live = true; for (const id of prune(world, Date.now())) removeBody(id); $('link').textContent = 'Live. Drag to look around, scroll to zoom'; });
   es.onmessage = m => { try { take(JSON.parse(m.data), live); } catch (e) { console.error(e); } };
   es.onerror = () => { $('link').textContent = 'Disconnected. Run /roxas:world to open it again.'; };

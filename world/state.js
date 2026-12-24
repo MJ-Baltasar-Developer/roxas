@@ -1,6 +1,6 @@
 // Turns hook events into the state the world draws. No drawing here, so it can be tested in Node.
 export const ROLES = {
-  orchestrator: { name: 'Orchestrator', place: 'Clock tower', color: 0xffc56b },
+  orchestrator: { name: 'Roxas', place: 'Clock tower', color: 0xffc56b },
   researcher: { name: 'Researcher', place: 'Library', color: 0x6fb7ff },
   builder: { name: 'Builder', place: 'Forge', color: 0xff8a4c },
   writer: { name: 'Writer', place: 'Study', color: 0x7fdc9a },
@@ -34,10 +34,14 @@ export function describe(tool, d) {
   return ['read', 'write'].includes(toolKind(tool)) ? `${verb} ${d || 'files'}` : verb;
 }
 
-export const newWorld = () => ({ agents: new Map(), log: [], waiting: [], calls: 0, finished: 0 });
+// Roxas is always there. The first chat that shows activity takes his place, so he never stands twice for one chat.
+const resting = () => ({ id: 'lead', session: '', role: 'orchestrator', type: 'main chat', project: '', model: '', task: '', doing: 'Waiting for you', state: 'idle', calls: 0, fails: 0, start: 0, last: 0, end: 0 });
+export const newWorld = () => ({ agents: new Map([['lead', resting()]]), log: [], waiting: [], calls: 0, finished: 0 });
 
 function agent(w, ev, main) {
-  const id = main ? `main:${ev.s}` : ev.a;
+  const lead = w.agents.get('lead');
+  if (main && !lead.session) Object.assign(lead, { session: ev.s, project: ev.p || '', doing: 'Listening', start: ev.t });
+  const id = !main ? ev.a : lead.session === ev.s ? 'lead' : `main:${ev.s}`;
   let a = w.agents.get(id);
   if (!a) {
     a = { id, session: ev.s, role: main ? 'orchestrator' : roleOf(ev.k), type: main ? 'main chat' : ev.k || 'agent', project: ev.p || '',
@@ -102,10 +106,11 @@ export function apply(w, ev) {
   return null;
 }
 
-/** Drops agents that finished a while ago, and main chats that have been quiet for two hours. */
+/** Drops agents that finished a while ago, and main chats that have been quiet for two hours. Roxas himself stays, and rests. */
 export function prune(w, now, keepMs = 12_000) {
   const gone = [];
   for (const a of w.agents.values()) {
+    if (a.id === 'lead') { if (a.session && now - a.last > 2 * 3_600_000) w.agents.set('lead', resting()); continue; }
     if ((a.end && now - a.end > keepMs) || now - a.last > 2 * 3_600_000) { w.agents.delete(a.id); gone.push(a.id); }
   }
   return gone;

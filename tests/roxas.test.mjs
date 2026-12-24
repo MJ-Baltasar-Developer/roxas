@@ -1,62 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, readdirSync, utimesSync, rmSync } from 'node:fs';
-import { spawn, spawnSync } from 'node:child_process';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, readdirSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import http from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { toEvent } from '../hooks/event.mjs';
-import { apply, modelName, newWorld, prune, roleOf } from '../world/state.js';
-import { readProject } from '../world/project.mjs';
 import { scan } from '../scripts/scan.mjs';
+import { ways } from '../scripts/ways.mjs';
+import { where } from '../scripts/where.mjs';
+import { groupFor, links, save } from '../scripts/connect.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const tmp = t => { const d = mkdtempSync(join(tmpdir(), 'roxas-test-')); t.after(() => rmSync(d, { recursive: true, force: true, maxRetries: 5 })); return d; };
 
-test('events leave out prompts, commands, contents and full paths', () => {
-  const secret = 'TOPSECRET';
-  for (const h of [
-    { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: secret, description: secret } },
-    { hook_event_name: 'PreToolUse', tool_name: 'Write', tool_input: { file_path: `C:\\${secret}\\a.ts`, content: secret } },
-    { hook_event_name: 'UserPromptSubmit', prompt: secret },
-    { hook_event_name: 'SubagentStop', agent_id: 'x', last_assistant_message: secret },
-    { hook_event_name: 'PreToolUse', tool_name: 'Agent', tool_input: { prompt: secret, description: 'ok', subagent_type: 'roxas:builder' } },
-  ]) assert.ok(!JSON.stringify(toEvent({ session_id: 's', cwd: `/${secret}/proj`, ...h })).includes(secret), h.hook_event_name);
-  assert.equal(toEvent({ session_id: 's', hook_event_name: 'PreToolUse', tool_name: 'Edit', tool_input: { file_path: 'C:\\x\\a.ts' } }).d, 'a.ts');
-});
-test('an agent arrives with its task, works, finishes, and is removed', () => {
-  const w = newWorld(), ev = (e, x) => apply(w, { t: 1000, s: 's', e, ...x });
-  ev('PreToolUse', { tool: 'Agent', child: 'roxas:builder', d: 'Task 01' });
-  assert.equal(ev('SubagentStart', { a: 'b', k: 'roxas:builder' }).kind, 'arrive');
-  ev('PreToolUse', { a: 'b', k: 'roxas:builder', m: 'claude-sonnet-5-6', tool: 'Edit', d: 'a.ts' });
-  const a = w.agents.get('b');
-  assert.deepEqual([a.role, a.task, a.model, a.doing, a.calls], ['builder', 'Task 01', 'Sonnet 5.6', 'Writing a.ts', 1]);
-  assert.equal(ev('SubagentStop', { a: 'b' }).kind, 'finish');
-  assert.equal(ev('PreToolUse', { a: 'b', tool: 'Read' }), null, 'late events do not revive it');
-  assert.equal(ev('SubagentStart', { a: 'b', k: 'roxas:builder' }).kind, 'arrive', 'a resumed agent returns');
-  ev('SubagentStop', { a: 'b' });
-  assert.deepEqual(prune(w, 60_000), ['b']);
-});
-test('tool events that beat SubagentStart, and helper agents, are handled', () => {
-  const w = newWorld();
-  apply(w, { t: 1, s: 's', a: 'x', k: 'Explore', e: 'PreToolUse', tool: 'Read' });
-  assert.equal(apply(w, { t: 2, s: 's', a: 'x', k: 'Explore', e: 'SubagentStart' }), null);
-  assert.equal(w.agents.get('x').role, 'guest');
-  assert.equal(apply(w, { t: 3, s: 's', a: 'helper', e: 'SubagentStop' }), null);
-  assert.equal(w.agents.size, 1);
-});
-test('names', () => {
-  assert.equal(roleOf('roxas:evaluator'), 'evaluator'); assert.equal(roleOf('other:builder'), 'guest'); assert.equal(roleOf('roxas:orchestrator'), 'guest');
-  assert.equal(modelName('claude-opus-5-6[1m]'), 'Opus 5.6'); assert.equal(modelName('claude-haiku-5-20260101'), 'Haiku 5'); assert.equal(modelName(undefined), '');
-});
-test('project progress comes from the shipped templates', t => {
-  const d = tmp(t); mkdirSync(join(d, 'docs/roxas/tasks'), { recursive: true });
-  writeFileSync(join(d, 'docs/roxas/STATUS.md'), readFileSync(join(root, 'templates/STATUS.md'), 'utf8').replace('<project>', 'Pondo').replace('[ ] Chapter 1', '[x] Chapter 1'));
-  writeFileSync(join(d, 'docs/roxas/tasks/01-a.md'), readFileSync(join(root, 'templates/task.md')));
-  const p = readProject(d);
-  assert.equal(p.name, 'Pondo'); assert.deepEqual(p.chapters.map(c => c.done), [true, false, false, false, false]); assert.equal(p.tasks.todo, 1);
-});
 test('every skill and agent has a matching name, and referenced files exist', () => {
   for (const s of readdirSync(join(root, 'skills'))) {
     const md = readFileSync(join(root, 'skills', s, 'SKILL.md'), 'utf8');
@@ -79,63 +35,69 @@ test('scan reports facts, skips vendored code, and never prints environment valu
   assert.ok(!/hunter/.test(s));
   assert.throws(() => scan(tmpdir()), /Not a git/);
 });
-test('session start points only to what exists', t => {
-  const d = tmp(t), run = () => spawnSync(process.execPath, [join(root, 'hooks/session-start.mjs')], { env: { ...process.env, CLAUDE_PROJECT_DIR: d }, encoding: 'utf8' }).stdout;
-  assert.equal(run(), '');
-  mkdirSync(join(d, 'docs/roxas'), { recursive: true }); writeFileSync(join(d, 'docs/roxas/00-codebase.md'), '');
-  assert.match(run(), /code map/); assert.doesNotMatch(run(), /STATUS\.md/);
-});
-
-const hook = (home, input) => spawnSync(process.execPath, [join(root, 'hooks/record.mjs')], { input, env: { ...process.env, ROXAS_HOME: home }, encoding: 'utf8' });
-const payload = JSON.stringify({ session_id: 's', hook_event_name: 'PreToolUse', tool_name: 'Read', tool_input: { file_path: 'a.ts' } });
-test('the recorder is silent and records nothing while the world is closed', t => {
+const start = (d, env = {}, input = '{"source":"startup"}') => spawnSync(process.execPath, [join(root, 'hooks/session-start.mjs')], { input, env: { ...process.env, ROXAS_HOME: join(d, 'no-home'), CLAUDE_PROJECT_DIR: d, CLAUDE_CODE_ENTRYPOINT: 'cli', CLAUDE_CODE_REMOTE: '', ROXAS_LEAD: '', ...env }, encoding: 'utf8' }).stdout;
+test('Roxas leads learned projects, and only offers to learn others', t => {
   const d = tmp(t);
-  for (const stale of [false, true]) {
-    if (stale) { writeFileSync(join(d, 'world.json'), '{}'); utimesSync(join(d, 'world.json'), 1, 1); }
-    const r = hook(d, payload);
-    assert.deepEqual([r.status, r.stdout, r.stderr], [0, '', '']); assert.ok(!existsSync(join(d, 'events.jsonl')));
-  }
-  writeFileSync(join(d, 'world.json'), '{}');
-  assert.equal(hook(d, 'not json').status, 0);
+  assert.equal(start(d), '', 'silent where there is no code project');
+  mkdirSync(join(d, '.git'));
+  assert.match(start(d), /has not learned this project/); assert.match(start(d), /Create no Roxas files/); assert.match(start(d), /Leave it out if the user ran a \/roxas command/);
+  for (const [env, input] of [[{ ROXAS_LEAD: 'off' }], [{ CLAUDE_CODE_ENTRYPOINT: 'sdk-cli' }], [{}, '{"source":"compact"}'], [{}, 'not json']]) assert.equal(start(d, env, input), '');
+  mkdirSync(join(d, 'docs/roxas'), { recursive: true }); writeFileSync(join(d, 'docs/roxas/00-codebase.md'), '');
+  const learned = start(d);
+  assert.match(learned, /You are Roxas/); assert.match(learned, /code map/); assert.doesNotMatch(learned, /STATUS\.md|has not learned/);
+  assert.match(start(d, {}, '{"source":"compact"}'), /You are Roxas/, 'keeps the role after a summary');
+  assert.doesNotMatch(start(d, { ROXAS_LEAD: 'off' }), /You are Roxas/); assert.match(start(d, { ROXAS_LEAD: 'off' }), /code map/);
+  writeFileSync(join(d, 'docs/roxas/STATUS.md'), '');
+  assert.match(start(d), /STATUS\.md/); assert.ok(start(d).length < 4000);
 });
-test('a session opens the world only for a person in a Roxas project', async t => {
-  const home = tmp(t), d = tmp(t), flag = join(home, 'world.json'), wait = ms => new Promise(ok => setTimeout(ok, ms));
-  const base = { ...process.env, ROXAS_HOME: home, ROXAS_BROWSER: 'none', ROXAS_WORLD: '', CLAUDE_PROJECT_DIR: d, CLAUDE_CODE_ENTRYPOINT: 'cli', CLAUDE_CODE_REMOTE: '' };
-  const start = (env = {}, input = '{"source":"startup"}') => {
-    const r = spawnSync(process.execPath, [join(root, 'hooks/open-world.mjs')], { input, env: { ...base, ...env }, encoding: 'utf8' });
-    assert.deepEqual([r.status, r.stdout, r.stderr], [0, '', '']);
-  };
-  start();
-  mkdirSync(join(d, 'docs/roxas'), { recursive: true }); writeFileSync(join(d, 'docs/roxas/STATUS.md'), '');
-  start({ ROXAS_WORLD: 'off' }); start({ CLAUDE_CODE_ENTRYPOINT: 'sdk-cli' }); start({ CLAUDE_CODE_REMOTE: 'true' }); start({}, '{"source":"compact"}'); start({}, 'not json');
-  await wait(1000);
-  assert.ok(!existsSync(flag));
-  t.after(() => spawnSync(process.execPath, [join(root, 'world/server.mjs'), '--stop'], { env: base }));
-  start();
-  for (let i = 0; i < 50 && !existsSync(flag); i++) await wait(100);
-  const before = readFileSync(flag, 'utf8'), { port } = JSON.parse(before);
-  assert.equal(await (await fetch(`http://127.0.0.1:${port}/viewers`)).text(), '0');
-  start(); await wait(1000);
-  assert.equal(readFileSync(flag, 'utf8'), before, 'the open world is reused');
+const run = (d, ...a) => { const r = spawnSync('git', ['-C', d, '-c', 'user.name=t', '-c', 'user.email=t@example.com', ...a], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout; };
+const repo = (base, name, files) => {
+  const d = join(base, name); mkdirSync(d, { recursive: true }); run(d, 'init', '-q', '-b', 'main');
+  for (const [f, body] of Object.entries(files)) { mkdirSync(join(d, f, '..'), { recursive: true }); writeFileSync(join(d, f), body); }
+  run(d, 'add', '-f', '.'); run(d, 'commit', '-qm', 'first'); return d;
+};
+test('ways lists the setup already in use, by name, without secrets', t => {
+  const base = tmp(t), config = join(base, 'config');
+  const d = repo(base, 'shop', {
+    'CLAUDE.md': 'BODY-SECRET', 'src/CLAUDE.md': '', '.claude/rules/api.md': '', '.claude/commands/ship.md': '',
+    '.claude/skills/review/SKILL.md': '---\nname: review\ndescription: Our review steps\n---\nBODY-SECRET',
+    '.claude/settings.json': JSON.stringify({ env: { TOKEN: 'ENV-SECRET' }, hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'check --key CMD-SECRET' }] }] }, enabledPlugins: { 'team@acme': true, 'old@acme': false } }),
+    '.mcp.json': JSON.stringify({ mcpServers: { tickets: { env: { KEY: 'MCP-SECRET' } } } }),
+  });
+  const memory = join(config, 'projects', d.replace(/[^a-zA-Z0-9]/g, '-').toUpperCase(), 'memory'); mkdirSync(memory, { recursive: true });
+  writeFileSync(join(memory, 'MEMORY.md'), ''); writeFileSync(join(memory, 'release.md'), '---\nname: release\ndescription: Release on Tuesdays\n---\nBODY-SECRET');
+  mkdirSync(join(config, 'skills/mine'), { recursive: true }); writeFileSync(join(config, 'skills/mine/SKILL.md'), '---\ndescription: >\n  My folded\n  text\n---\n');
+  const s = ways(join(d, 'src'), config);
+  for (const x of [/src\/CLAUDE\.md/, /rules\/api\.md/, /\/ship/, /review: Our review steps/, /mine: My folded text/, /PreToolUse \(Bash\)/, /team@acme/, /tickets/, /release\.md.*Release on Tuesdays/]) assert.match(s, x);
+  assert.doesNotMatch(s, /SECRET|old@acme/);
+  assert.match(ways(d, join(base, 'none')), /Memory: none found/);
 });
-test('server: live events reach the page, other hosts are refused, stop cleans up', async t => {
-  const d = tmp(t), env = { ...process.env, ROXAS_HOME: d };
-  const child = spawn(process.execPath, [join(root, 'world/server.mjs'), '--project', d, '--port', '0'], { env });
-  t.after(() => child.kill());
-  const url = await new Promise((ok, no) => { child.stdout.on('data', b => { const m = /http:\S+/.exec(b); if (m) ok(m[0]); }); child.on('exit', () => no(new Error('exited'))); });
-  for (const p of ['', 'app.js', 'state.js', 'demo.js', 'life.js', 'music.js', 'three.module.js', 'three.core.js', 'OrbitControls.js', 'project']) assert.equal((await fetch(url + p)).status, 200, p);
-  assert.equal((await fetch(url + '../hooks/record.mjs')).status, 404);
-  assert.equal((await fetch(url + 'stop', { method: 'POST' })).status, 405);
-  const port = new URL(url).port;
-  assert.equal(await new Promise(ok => http.get({ host: '127.0.0.1', port, path: '/', headers: { host: 'evil.example' } }, r => { r.resume(); ok(r.statusCode); })), 403);
-  const ac = new AbortController(), res = await fetch(url + 'events', { signal: ac.signal });
-  hook(d, payload);
-  let got = ''; const dec = new TextDecoder();
-  for await (const c of res.body) { got += dec.decode(c); if (got.includes('"a.ts"')) break; }
-  ac.abort();
-  assert.match(got, /"tool":"Read"/);
-  const exited = new Promise(ok => child.on('exit', ok));
-  spawnSync(process.execPath, [join(root, 'world/server.mjs'), '--stop'], { env });
-  await exited;
-  assert.ok(!existsSync(join(d, 'world.json')) && !existsSync(join(d, 'events.jsonl')));
+test('where reports unfinished work and changes nothing', t => {
+  const base = tmp(t), d = repo(base, 'shop', { 'a.txt': 'a' });
+  run(d, 'switch', '-qc', 'feat/pay'); writeFileSync(join(d, 'b.txt'), 'b'); run(d, 'add', '.'); run(d, 'commit', '-qm', 'half of pay');
+  writeFileSync(join(d, 'a.txt'), 'stash'); run(d, 'stash'); writeFileSync(join(d, 'a.txt'), 'changed'); writeFileSync(join(d, 'ñ.txt'), '');
+  run(d, 'config', 'user.name', 'Sam');
+  const before = run(d, 'status', '--porcelain'), s = where([d]);
+  for (const x of [/Your git name: Sam/, /Branch: feat\/pay, no upstream/, /half of pay/, /Uncommitted: 2/, /ñ\.txt/, /Stashes: 1/]) assert.match(s, x);
+  assert.equal(run(d, 'status', '--porcelain'), before);
+  run(d, 'stash', 'drop', '-q'); run(d, 'checkout', '-q', '--', 'a.txt'); run(d, 'switch', '-q', 'main');
+  assert.match(where([d]), /Unmerged branches: feat\/pay/);
+  assert.match(where([join(base, 'gone')]), /not a git repository/i);
+});
+test('connected repos are linked by evidence, remembered privately, and announced', t => {
+  const base = tmp(t), home = join(base, 'home');
+  const api = repo(base, 'orders-api', { 'package.json': '{"name":"@acme/orders-client"}', 'x.js': '' });
+  const web = repo(base, 'storefront', { 'package.json': '{"name":"app","dependencies":{"@acme/orders-client":"1"}}', 'compose.yml': 'image: orders-api' });
+  const other = repo(base, 'blog', { 'i.js': 'app' });
+  const l = links([api, web, other]);
+  assert.match(l, /storefront -> orders-api: .*@acme\/orders-client.*package\.json/); assert.match(l, /compose\.yml/); assert.doesNotMatch(l, /blog ->/);
+  const dir = save('My Shop!', [api, web], home);
+  assert.equal(dir, join(home, 'groups', 'my-shop')); assert.equal(groupFor(join(web, 'src'), home).name, 'My Shop!'); assert.equal(groupFor(base, home).name, 'My Shop!');
+  assert.equal(groupFor(other, home), null); assert.equal(groupFor(web + '-old', home), null);
+  save('My Shop!', [other], home); assert.equal(groupFor(web, home).repos.length, 3, 'adding keeps the others');
+  assert.throws(() => save('!!!', [api], home)); assert.throws(() => save('x', [join(base, 'gone')], home));
+  const s = start(web, { ROXAS_HOME: home });
+  assert.match(s, /My Shop!/); assert.match(s, /orders-api/); assert.match(s, /has no MAP\.md yet/);
+  writeFileSync(join(dir, 'MAP.md'), ''); assert.match(start(web, { ROXAS_HOME: home }), /You are Roxas[\s\S]*MAP\.md/);
+  assert.equal(run(web, 'status', '--porcelain'), '', 'nothing is written in the repos');
 });

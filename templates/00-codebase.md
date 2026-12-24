@@ -25,8 +25,22 @@ The main flow, from entry point to result.
 ## Rules here
 The habits and checks this team already uses, each with an example to copy.
 
+## Who leads what
+The existing way first. Write "Roxas" only where nothing else covers the step.
+
+| Step | How it is done here |
+| --- | --- |
+| Plan | |
+| Build | |
+| Test | |
+| Review | |
+| Release | |
+
 ## Careful
 Fragile spots, outdated docs, and things not to touch.
+
+## Not read yet
+Areas this map does not cover.
 
 ## Unknown
 What we could not confirm, and who or what could answer it.

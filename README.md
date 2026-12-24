@@ -7,6 +7,8 @@ A Claude Code plugin for building software document-first. An idea starts as a n
 | Step | Command | You approve |
 | --- | --- | --- |
 | Join an existing repo | `/roxas:learn` | Shared or private code map |
+| Map connected repos | `/roxas:connect` | Which repos belong together |
+| Pick up earlier work | `/roxas:continue` | The next step |
 | Chapter 1: Problem | `/roxas:start` | Problem and scope |
 | Chapters 2 and 3: Related work, Methodology | `/roxas:plan` | The plan, before any project code |
 | Testing ground | `/roxas:test` | Keep, change, or drop the prototype |
@@ -17,7 +19,11 @@ A Claude Code plugin for building software document-first. An idea starts as a n
 | Suggested skills | `/roxas:setup` | Which packs to install |
 | Live 3D view | `/roxas:world` | |
 
-Small fixes skip the chapters. Each project keeps its documents in `docs/roxas/`.
+Small fixes skip the chapters, and existing projects do not need them at all. Each project keeps its documents in `docs/roxas/`.
+
+## Roxas leads
+
+In a project he has learned, the main chat takes the role of Roxas: he knows the maps, picks the right helper, checks its work, and reports to you. In other code projects he only says once per new session that he is there. He adds to Claude Code's normal instructions and never replaces your `CLAUDE.md`, skills, commands, or hooks. To turn the role off, set the environment variable `ROXAS_LEAD=off`.
 
 ## Install
 
@@ -32,13 +38,21 @@ Then start a new session and run `/roxas:setup`. To update later: `claude plugin
 
 ## Joining an existing project
 
-Run `/roxas:learn`, or `/roxas:learn <area>` to focus. A script collects the facts, scouts read the parts that matter, and the result is a short map in `docs/roxas/00-codebase.md`: how to run it, how it fits together, the team's own rules, and what to be careful with. Later sessions read the map instead of exploring again, and running it again updates only what changed. It changes no project code. You choose whether the map is committed for the team or kept private.
+Run `/roxas:learn`, or `/roxas:learn <area>` to focus. A script collects the facts, scouts read the parts that matter, and the result is a short map in `docs/roxas/00-codebase.md`: how to run it, how it fits together, the team's own rules, and what to be careful with. Later sessions read the map instead of exploring again, and running it again updates only what changed. It changes no project code.
+
+It also lists the instructions, Claude Code memory, skills, commands, agents, hooks, and plugins already in use, and records which of them lead each step. Yours always win; Roxas fills the gaps. Memory is treated as notes to check, and is never changed.
+
+Maps are private by default, through git's own exclude file. Ask for a shared map to commit it for the team.
+
+## Connected repos
+
+`/roxas:connect` maps how several repos depend on each other. The map stays in `~/.roxas/groups` on that computer, outside every repo. `/roxas:continue` then reads the unfinished work in all of them and tells you what comes next. Neither changes a repo.
 
 ## Agents and models
 
 | Agent | Model | Job |
 | --- | --- | --- |
-| Main chat | Your choice (Opus suggested) | Talks with you, plans, checks the work |
+| Roxas (the main chat) | Your choice (Opus suggested) | Talks with you, plans, checks the work |
 | scout | Sonnet | Maps one area of an existing codebase |
 | researcher | Sonnet | One cited answer per question |
 | builder | Sonnet, then Opus if stuck | One task with tests |
@@ -50,15 +64,15 @@ Change a model in `agents/<name>.md`.
 
 ## The 3D world
 
-The world opens by itself when you start or resume a session in a project that has `docs/roxas/STATUS.md`. It does not open a second page, and it stays closed in cloud and `claude -p` runs. To turn this off, set the environment variable `ROXAS_WORLD=off`.
+The world opens by itself when you start or resume a session in a project Roxas has learned or started. It does not open a second page, and it stays closed in cloud and `claude -p` runs. To turn this off, set the environment variable `ROXAS_WORLD=off`.
 
-`/roxas:world` opens the local page by hand. Each subagent arrives gray, walks to its workplace, and gains color as it works. `/roxas:world demo` plays a sample.
+`/roxas:world` opens the local page by hand. Roxas stands at the clock tower from the start. Each subagent arrives gray, walks to its workplace, and gains color as it works. `/roxas:world demo` plays a sample.
 
 - The island has its own life: a train, birds, clouds, falling leaves, fireflies, and a cat. With reduced motion turned on in your system, these stay still.
 - The music is original and made in the browser as it plays. It starts at your first click, and fills in as more agents work. The panel has a switch and a volume control, and remembers both.
 - It listens on `127.0.0.1` only, and uses no tokens.
 - Hooks record activity only while it is open: agent names, models, tool names, file names, project folder name, and short task labels. Never prompts, commands, or file contents.
-- The record is in `~/.roxas` and is deleted when the world closes normally.
+- The activity record is in `~/.roxas` and is deleted when the world closes normally. Your connected-repo maps, also there, are kept.
 
 ## Suggested skills
 

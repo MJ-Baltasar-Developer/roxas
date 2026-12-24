@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Roxas logo: a clock setting like the sun behind a floating island">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4b2a5e"/><stop offset=".55" stop-color="#c25a63"/><stop offset="1" stop-color="#f3a25c"/></linearGradient>
+    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff1cf"/><stop offset="1" stop-color="#ffc56b"/></linearGradient>
+    <clipPath id="tile"><rect width="512" height="512" rx="112"/></clipPath>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect width="512" height="512" fill="url(#sky)"/>
+    <circle cx="256" cy="226" r="164" fill="#ffd79a" opacity=".22"/>
+    <circle cx="256" cy="226" r="128" fill="url(#sun)"/>
+    <g stroke="#4b2a5e" stroke-linecap="round" fill="none">
+      <path d="M256 120v16M150 226h16M346 226h16" stroke-width="10"/>
+      <path d="M256 226V160" stroke-width="16"/><path d="M256 226l46 26" stroke-width="16"/>
+    </g>
+    <circle cx="256" cy="226" r="13" fill="#e0705a"/>
+    <path d="M84 318h344l-52 52-34 12-40 62-46 34-40-40-24-50-50-16z" fill="#3a2145"/>
+    <path d="M72 300h368q14 0 8 13l-10 17H74l-10-17q-6-13 8-13z" fill="#1f6f78"/>
+    <path d="M118 300v-30M394 300v-22" stroke="#3a2145" stroke-width="10"/><circle cx="118" cy="256" r="26" fill="#e8803a"/><circle cx="394" cy="266" r="20" fill="#e0705a"/>
+  </g>
+</svg>

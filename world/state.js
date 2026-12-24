@@ -14,6 +14,7 @@ export const roleOf = type => {
   const m = /^roxas:(\w+)$/.exec(type || '');
   return m && m[1] !== 'orchestrator' && ROLES[m[1]] ? m[1] : 'guest';
 };
+export const whoIs = a => (a.role === 'guest' ? a.type : a.role === 'orchestrator' && a.id !== 'lead' ? 'Main chat' : ROLES[a.role].name);
 export const modelName = id => {
   const m = /(opus|sonnet|haiku|fable)(?:-(\d+)(?:-(\d{1,2}))?(?!\d))?/i.exec(id || '');
   return m ? m[1][0].toUpperCase() + m[1].slice(1).toLowerCase() + (m[2] ? ` ${m[2]}${m[3] ? '.' + m[3] : ''}` : '') : '';
@@ -70,7 +71,7 @@ export function apply(w, ev) {
       const i = w.waiting.findIndex(x => x.s === ev.s && x.k === ev.k);
       if (i >= 0) a.task = w.waiting.splice(i, 1)[0].d;
     }
-    log(w, ev, a, `${ROLES[a.role].name} arrived${a.task ? `: ${a.task}` : ''}`);
+    log(w, ev, a, `${whoIs(a)} arrived${a.task ? `: ${a.task}` : ''}`);
     return { kind: 'arrive', id: a.id };
   }
   if (ev.e === 'SubagentStop') {
@@ -78,7 +79,7 @@ export function apply(w, ev) {
     if (!a || a.end) return null;       // Claude Code's own helper agents also send this event.
     if (ev.m) a.model = modelName(ev.m) || a.model;
     a.state = 'done'; a.end = ev.t; a.doing = 'Finished'; w.finished++;
-    log(w, ev, a, `${ROLES[a.role].name} finished after ${a.calls} step${a.calls === 1 ? '' : 's'}`);
+    log(w, ev, a, `${whoIs(a)} finished after ${a.calls} step${a.calls === 1 ? '' : 's'}`);
     return { kind: 'finish', id: a.id };
   }
   // Hooks run side by side, so a tool event can land just after its agent finished.
@@ -98,7 +99,7 @@ export function apply(w, ev) {
   }
   if (ev.e === 'PostToolUseFailure') {
     a.fails++;
-    log(w, ev, a, `${ROLES[a.role].name} hit an error (${ev.tool || 'tool'})`);
+    log(w, ev, a, `${whoIs(a)} hit an error (${ev.tool || 'tool'})`);
     return { kind: 'fail', id: a.id };
   }
   if (main && ev.e === 'UserPromptSubmit') { a.state = 'working'; a.doing = 'Thinking'; return { kind: 'prompt', id: a.id }; }

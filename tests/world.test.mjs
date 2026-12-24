@@ -8,6 +8,7 @@ import http from 'node:http';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { toEvent } from '../hooks/event.mjs';
 import { apply, modelName, newWorld, prune, roleOf } from '../world/state.js';
+import { TRACKS, compose, playlist } from '../world/song.js';
 import { readProject } from '../world/project.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -71,6 +72,36 @@ test('Roxas stands in the world before anyone works, and becomes the first chat'
 
 const hook = (home, input) => spawnSync(process.execPath, [join(root, 'hooks/record.mjs')], { input, env: { ...process.env, ROXAS_HOME: home }, encoding: 'utf8' });
 const payload = JSON.stringify({ session_id: 's', hook_event_name: 'PreToolUse', tool_name: 'Read', tool_input: { file_path: 'a.ts' } });
+test('every piece stays in key, fits its bars, and is new each time', () => {
+  for (const track of TRACKS) {
+    const versions = new Set();
+    for (let i = 0; i < 40; i++) {
+      const p = compose(track), scale = new Set(track.scale.map(s => (track.key + s) % 12));
+      const minutes = p.bars.length * p.beats * p.beat / 60; assert.ok(minutes > 1.5 && minutes < 5, `${track.title}: ${minutes}`);
+      for (const b of p.bars) {
+        for (const n of [b.bass, ...b.chord]) assert.ok(scale.has(n % 12));
+        assert.equal(b.chord.length, 4);
+        for (const [at, n, len] of b.melody) { assert.ok(scale.has(n % 12) && n > 59 && n < 90, `${track.title} ${n}`); assert.ok(len > 0 && at + len <= p.beats, track.title); }
+      }
+      assert.ok(p.bars.some(b => b.melody.length) && p.bars.at(-1).last);
+      versions.add(JSON.stringify(p.bars));
+    }
+    assert.equal(versions.size, 40, track.title);
+  }
+});
+test('the playlist plays everything before it shuffles, and never repeats a piece at once', () => {
+  const next = playlist(), order = Array.from({ length: TRACKS.length * 20 }, () => next().title);
+  for (let i = 0; i < order.length; i += TRACKS.length) assert.equal(new Set(order.slice(i, i + TRACKS.length)).size, TRACKS.length);
+  order.forEach((t, i) => assert.notEqual(t, order[i - 1]));
+});
+test('helpers look different from each other, and each keeps its own look', async () => {
+  const three = pathToFileURL(join(root, 'world/vendor/three.module.js')).href, src = readFileSync(join(root, 'world/people.js'), 'utf8').replace("from 'three'", `from '${three}'`);
+  const { LOOKS, createPerson, pickLook } = await import('data:text/javascript,' + encodeURIComponent(src));
+  const ids = Array.from({ length: 200 }, (_, i) => `agent-${i}`), looks = ids.map(pickLook);
+  assert.equal(new Set(looks.map(l => JSON.stringify(l))).size, 200); assert.deepEqual(pickLook('agent-7'), looks[7]);
+  for (const k of Object.keys(LOOKS)) assert.equal(new Set(looks.map(l => l[k])).size, LOOKS[k].length, k);
+  for (const id of ids) { const p = createPerson(id, ['builder', 'scout', 'guest', 'orchestrator'][id.length % 4], 0xff8a4c); p.paint(1, 0); p.stride(1, true, false); assert.equal(p.arms.length, 2); }
+});
 test('the lead changes look between waiting and working', async () => {
   const three = pathToFileURL(join(root, 'world/vendor/three.module.js')).href, src = readFileSync(join(root, 'world/lead.js'), 'utf8').replace("from 'three'", `from '${three}'`);
   const { createLead } = await import('data:text/javascript,' + encodeURIComponent(src));
@@ -93,8 +124,10 @@ test('the recorder is silent and records nothing while the world is closed', t =
   assert.equal(hook(d, 'not json').status, 0);
 });
 test('a session opens the world only for a person in a Roxas project', async t => {
+  let base; // clean-up runs in this order, so the world is stopped before its folder is removed
+  t.after(() => spawnSync(process.execPath, [join(root, 'world/server.mjs'), '--stop'], { env: base }));
   const home = tmp(t), d = tmp(t), flag = join(home, 'world.json'), wait = ms => new Promise(ok => setTimeout(ok, ms));
-  const base = { ...process.env, ROXAS_HOME: home, ROXAS_BROWSER: 'none', ROXAS_WORLD: '', CLAUDE_PROJECT_DIR: d, CLAUDE_CODE_ENTRYPOINT: 'cli', CLAUDE_CODE_REMOTE: '' };
+  base = { ...process.env, ROXAS_HOME: home, ROXAS_BROWSER: 'none', ROXAS_WORLD: '', CLAUDE_PROJECT_DIR: d, CLAUDE_CODE_ENTRYPOINT: 'cli', CLAUDE_CODE_REMOTE: '' };
   const start = (env = {}, input = '{"source":"startup"}') => {
     const r = spawnSync(process.execPath, [join(root, 'hooks/open-world.mjs')], { input, env: { ...base, ...env }, encoding: 'utf8' });
     assert.deepEqual([r.status, r.stdout, r.stderr], [0, '', '']);
@@ -104,7 +137,6 @@ test('a session opens the world only for a person in a Roxas project', async t =
   start({ ROXAS_WORLD: 'off' }); start({ CLAUDE_CODE_ENTRYPOINT: 'sdk-cli' }); start({ CLAUDE_CODE_REMOTE: 'true' }); start({}, '{"source":"compact"}'); start({}, 'not json');
   await wait(1000);
   assert.ok(!existsSync(flag));
-  t.after(() => spawnSync(process.execPath, [join(root, 'world/server.mjs'), '--stop'], { env: base }));
   start();
   for (let i = 0; i < 50 && !existsSync(flag); i++) await wait(100);
   const before = readFileSync(flag, 'utf8'), { port } = JSON.parse(before);
@@ -117,7 +149,7 @@ test('server: live events reach the page, other hosts are refused, stop cleans u
   const child = spawn(process.execPath, [join(root, 'world/server.mjs'), '--project', d, '--port', '0'], { env });
   t.after(() => child.kill());
   const url = await new Promise((ok, no) => { child.stdout.on('data', b => { const m = /http:\S+/.exec(b); if (m) ok(m[0]); }); child.on('exit', () => no(new Error('exited'))); });
-  for (const p of ['', 'app.js', 'state.js', 'demo.js', 'life.js', 'lead.js', 'music.js', 'three.module.js', 'three.core.js', 'OrbitControls.js', 'project']) assert.equal((await fetch(url + p)).status, 200, p);
+  for (const p of ['', 'app.js', 'state.js', 'demo.js', 'life.js', 'lead.js', 'people.js', 'song.js', 'music.js', 'three.module.js', 'three.core.js', 'OrbitControls.js', 'project']) assert.equal((await fetch(url + p)).status, 200, p);
   assert.equal((await fetch(url + '../hooks/record.mjs')).status, 404);
   assert.equal((await fetch(url + 'stop', { method: 'POST' })).status, 405);
   const port = new URL(url).port;

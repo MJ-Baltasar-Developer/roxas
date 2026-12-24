@@ -1,15 +1,15 @@
 import * as THREE from 'three';
 import { OrbitControls } from '/OrbitControls.js';
-import { ROLES, apply, newWorld, prune } from '/state.js';
+import { ROLES, apply, newWorld, prune, whoIs } from '/state.js';
 import { demoProject, playDemo } from '/demo.js';
 import { createLife } from '/life.js';
 import { createLead } from '/lead.js';
+import { createPerson } from '/people.js';
 import { createMusic } from '/music.js';
 
 const $ = id => document.getElementById(id);
 const demo = new URLSearchParams(location.search).has('demo');
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const GRAY = new THREE.Color(0x77727f);
 const station = role => (role === 'scout' ? 'guest' : role); // scouts share the camp with guests
 const css = c => '#' + c.toString(16).padStart(6, '0');
 let world = newWorld();
@@ -158,7 +158,6 @@ const life = createLife({ scene, places, trees, calm });
 // ---------- Characters: gray at first, gaining their own colour as they work ----------
 const bodies = new Map();
 const TOOL = { read: 0x7cc4ff, write: 0xffa35c, run: 0x8ce99a, web: 0xc9a0ff, delegate: 0xffd479, other: 0xffffff };
-const eyeMat = new THREE.MeshBasicMaterial({ color: 0xfff2c4 });
 
 function freeSlot(role) {
   const used = new Set([...bodies.values()].filter(b => station(b.role) === station(role) && !b.leaving).map(b => b.slot));
@@ -173,13 +172,7 @@ function home(role, slot) {
 /** Where the lead rests: the rim of the island, facing out to the sunset. */
 function rest(slot) { const a = 1.75 + (slot % 2 ? -1 : 1) * Math.ceil(slot / 2) * 0.1; return new THREE.Vector3(Math.cos(a) * 23.3, 0.2, Math.sin(a) * 23.3); }
 function makeBody(a) {
-  if (a.role === 'orchestrator') return place(a, createLead());
-  const g = new THREE.Group(), cloth = mat(0x77727f), trim = mat(0x3c3346);
-  add(g, G.cone(0.62, 1.55, 9), cloth, 0, 0.78); add(g, G.ball(0.4, 1), cloth, 0, 1.62); add(g, G.cone(0.34, 0.5, 8), cloth, 0, 2.02, -0.08).rotation.x = -0.35;
-  add(g, G.ball(0.29, 1), trim, 0, 1.6, 0.17);
-  for (const x of [-0.1, 0.1]) { const e = add(g, G.ball(0.045, 0), eyeMat, x, 1.64, 0.44); e.castShadow = false; }
-  const arms = [-1, 1].map(s => { const p = new THREE.Group(); p.position.set(s * 0.36, 1.2, 0.05); add(p, G.cyl(0.09, 0.14, 0.65, 6), cloth, s * 0.05, -0.28, 0.05); g.add(p); return p; });
-  return place(a, { g, cloth, arms });
+  return place(a, a.id === 'lead' ? createLead() : createPerson(a.id, a.role, ROLES[a.role].color));
 }
 function place(a, look) {
   const { g } = look, slot = freeSlot(a.role), target = look.wear && a.state !== 'working' ? rest(slot) : home(a.role, slot);
@@ -187,13 +180,13 @@ function place(a, look) {
   if (a.role === 'orchestrator') g.scale.setScalar(1.25);
   scene.add(g);
   const tag = label('who'); const name = document.createElement('b'), doing = document.createElement('i'); tag.el.append(name, doing);
-  const b = { ...look, role: a.role, slot, target, tag, name, doing, pulse: 0, shake: 0, seed: Math.random() * 9, colour: new THREE.Color(ROLES[a.role].color), leaving: false, fade: 1 };
+  const b = { ...look, role: a.role, slot, target, tag, name, doing, pulse: 0, shake: 0, seed: Math.random() * 9, leaving: false, fade: 1 };
   bodies.set(a.id, b);
   return b;
 }
 function removeBody(id) {
   const b = bodies.get(id); if (!b) return;
-  scene.remove(b.g); b.g.traverse(o => { o.geometry?.dispose(); if (o.material && o.material !== eyeMat) o.material.dispose(); });
+  scene.remove(b.g); b.g.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); });
   b.tag.el.remove(); labels.delete(b.tag); bodies.delete(id);
 }
 const sparks = [], sparkGeo = G.ball(0.13, 0);
@@ -228,6 +221,7 @@ function showSound() {
   const on = !!music && wanted;
   $('music').textContent = on ? 'Music on' : 'Music off'; $('music').setAttribute('aria-pressed', String(on));
   $('hint').hidden = !wanted || !!music;
+  $('track').hidden = !on; if (on) $('title').textContent = music.title;
 }
 function startMusic() {
   if (!wanted) return;
@@ -238,10 +232,11 @@ $('volume').value = saved('roxas-volume', '55');
 $('volume').addEventListener('input', () => { keep('roxas-volume', $('volume').value); if (wanted) music?.volume(level()); });
 $('music').addEventListener('click', e => { e.stopPropagation(); wanted = !(music && wanted); keep('roxas-music', wanted ? 'on' : 'off'); if (wanted) startMusic(); else { music?.volume(0); setTimeout(() => { if (!wanted) audio?.suspend(); }, 400); } showSound(); });
 for (const type of ['pointerup', 'keydown']) addEventListener(type, e => { if (!music && !$('music').contains(e.target)) startMusic(); });
+$('next').addEventListener('click', () => { music?.skip(); });
 let lastHour = new Date().getHours();
 setInterval(() => {
   const hour = new Date().getHours();
-  if (music && wanted && audio.state === 'running') { music.plan(workers()); if (hour !== lastHour) music.effect('bell'); }
+  if (music && wanted && audio.state === 'running') { music.plan(workers()); if ($('title').textContent !== music.title) $('title').textContent = music.title; if (hour !== lastHour) music.effect('bell'); }
   lastHour = hour;
 }, 400);
 showSound();
@@ -259,7 +254,7 @@ function panel() {
   $('agents').replaceChildren();
   for (const a of world.agents.values()) item($('agents'), li => {
     const dot = text('span', 'dot', ''); dot.style.background = css(ROLES[a.role].color);
-    const who = a.role === 'guest' ? a.type : ROLES[a.role].name;
+    const who = whoIs(a);
     li.append(dot, text('strong', '', who), text('span', 'sub', a.model ? `  ${a.model}` : ''));
     if (a.role === 'orchestrator' && a.project) li.append(text('div', 'sub', a.project));
     if (a.task) li.append(text('div', 'sub', a.task));
@@ -321,10 +316,10 @@ function frame(now) {
       b.move(t, moving, busy, calm);
       b.sit = (b.sit ?? 0) + ((busy || moving ? 0 : 1) - (b.sit ?? 0)) * Math.min(1, dt * 5);
       b.g.position.y -= b.sit * (b.hip * 1.25 + 0.05);
-    } else { b.cloth.color.lerpColors(GRAY, b.colour, own); b.cloth.emissive.copy(b.colour); b.cloth.emissiveIntensity = own * 0.15 + b.pulse * 0.35; }
+    } else { b.paint(own, b.pulse); b.stride(t, moving, calm); }
     if (b.leaving && !moving) { b.fade = Math.max(0.001, b.fade - dt * 0.9); b.g.scale.setScalar(b.fade); b.tag.el.style.opacity = b.fade < 0.6 ? 0 : 1; } else if (!b.leaving && b.fade < 1) { b.fade = 1; b.g.scale.setScalar(b.role === 'orchestrator' ? 1.25 : 1); b.tag.el.style.opacity = 1; }
     b.tag.pos.copy(b.g.position); b.tag.pos.y += b.role === 'orchestrator' ? 3.5 : 2.7;
-    const who = (a.role === 'guest' ? a.type : ROLES[a.role].name) + (a.model ? ` · ${a.model}` : '');
+    const who = whoIs(a) + (a.model ? ` · ${a.model}` : '');
     if (b.name.textContent !== who) b.name.textContent = who;
     if (b.doing.textContent !== a.doing) b.doing.textContent = a.doing;
   }

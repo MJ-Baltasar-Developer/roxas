@@ -1,82 +1,152 @@
+<div align="center">
+
+<img src="docs/images/logo.svg" width="128" alt="Roxas logo: a clock setting like the sun behind a floating island">
+
 # Roxas
 
-A Claude Code plugin for building software document-first. An idea starts as a nobody and becomes its own thing, one chapter at a time.
+**A Claude Code plugin that learns your project first, then helps you build it.**
 
-## The process
+![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-1f6f78)
+![Node.js 22 or later](https://img.shields.io/badge/Node.js-22%2B-e8803a)
+![License: MIT](https://img.shields.io/badge/license-MIT-4b2a5e)
 
-| Step | Command | You approve |
-| --- | --- | --- |
-| Join an existing repo | `/roxas:learn` | Shared or private code map |
-| Map connected repos | `/roxas:connect` | Which repos belong together |
-| Pick up earlier work | `/roxas:continue` | The next step |
-| Chapter 1: Problem | `/roxas:start` | Problem and scope |
-| Chapters 2 and 3: Related work, Methodology | `/roxas:plan` | The plan, before any project code |
-| Testing ground | `/roxas:test` | Keep, change, or drop the prototype |
-| Chapter 4: Results | `/roxas:sprint` | The sprint |
-| Chapter 5: Evaluation | `/roxas:evaluate` | What happens next |
-| Continue on another laptop | `/roxas:handoff` | The commit and push |
-| One PDF of all chapters | `/roxas:pdf` | |
-| Suggested skills | `/roxas:setup` | Which packs to install |
-| Live 3D view | `/roxas:world` | |
+[Install](#install) · [Quick start](#quick-start) · [Commands](#commands) · [3D world](#the-3d-world) · [Privacy](#privacy)
 
-Small fixes skip the chapters, and existing projects do not need them at all. Each project keeps its documents in `docs/roxas/`.
+</div>
 
-## Roxas leads
+![The Roxas world with sample activity: the lead stands at the clock tower while two builders, a scout, and an evaluator work around the island](docs/images/working.png)
 
-In a project he has learned, the main chat takes the role of Roxas: he knows the maps, picks the right helper, checks its work, and reports to you. In other code projects he only says once per new session that he is there. He adds to Claude Code's normal instructions and never replaces your `CLAUDE.md`, skills, commands, or hooks. To turn the role off, set the environment variable `ROXAS_LEAD=off`.
+## What it does
+
+- **Learns existing projects.** It maps the code and the way your team already works, including instructions, memory, skills, commands, and hooks. Your own steps always come first.
+- **Connects repos.** It maps how several repos depend on each other, so you know what else to check when one changes.
+- **Picks up where you left off.** It finds unfinished work across those repos and suggests the next step.
+- **Plans before building.** For new work, it goes from problem to plan to tested sprints to an independent review. You approve each stage.
+- **Shows the work live.** A local 3D island shows each agent as it works.
 
 ## Install
 
-Needs Claude Code, Node.js 22 or later, and git. The PDF step also needs Edge, Chrome, or Chromium.
+You need [Claude Code](https://code.claude.com/docs), Node.js 22 or later, and git. PDF export also needs Edge, Chrome, or Chromium.
 
 ```bash
 claude plugin marketplace add MJ-Baltasar-Developer/roxas
 claude plugin install roxas@roxas
 ```
 
-Then start a new session and run `/roxas:setup`. To update later: `claude plugin marketplace update roxas`, then `claude plugin update roxas@roxas`. Raise `version` in `.claude-plugin/plugin.json` with each release, or updates will not be picked up.
+Start a new Claude Code session, then run `/roxas:setup` to choose optional skills.
 
-## Joining an existing project
+<details>
+<summary><b>Update to a newer version</b></summary>
 
-Run `/roxas:learn`, or `/roxas:learn <area>` to focus. A script collects the facts, scouts read the parts that matter, and the result is a short map in `docs/roxas/00-codebase.md`: how to run it, how it fits together, the team's own rules, and what to be careful with. Later sessions read the map instead of exploring again, and running it again updates only what changed. It changes no project code.
+```bash
+claude plugin marketplace update roxas
+claude plugin update roxas@roxas
+```
 
-It also lists the instructions, Claude Code memory, skills, commands, agents, hooks, and plugins already in use, and records which of them lead each step. Yours always win; Roxas fills the gaps. Memory is treated as notes to check, and is never changed.
+Restart Claude Code afterwards. If the 3D world is open, close it first with `/roxas:world stop`.
 
-Maps are private by default, through git's own exclude file. Ask for a shared map to commit it for the team.
+</details>
 
-## Connected repos
+## Quick start
 
-`/roxas:connect` maps how several repos depend on each other. The map stays in `~/.roxas/groups` on that computer, outside every repo. `/roxas:continue` then reads the unfinished work in all of them and tells you what comes next. Neither changes a repo.
+| You want to | Run |
+| --- | --- |
+| Understand an existing project | `/roxas:learn` |
+| Work across several repos | `/roxas:learn` in each one, then `/roxas:connect` |
+| Continue earlier work | `/roxas:continue` |
+| Build something new | `/roxas:start`, then `/roxas:plan` and `/roxas:sprint` |
 
-## Agents and models
+## Commands
+
+### Understand and continue
+
+| Command | What it does | You decide |
+| --- | --- | --- |
+| `/roxas:learn` | Maps a project and its existing workflow | Whether the map is private or shared |
+| `/roxas:connect` | Maps how repos depend on each other | Which repos belong together |
+| `/roxas:continue` | Finds unfinished work | The next step |
+| `/roxas:handoff` | Writes a status page for another session or laptop | Whether to commit and push it |
+
+### Plan and build
+
+| Command | What it does | You decide |
+| --- | --- | --- |
+| `/roxas:start` | Chapter 1: the problem | The problem and scope |
+| `/roxas:plan` | Chapters 2 and 3: research and plan | The plan, before any project code |
+| `/roxas:test` | Builds a throwaway prototype to answer one question | Keep, change, or drop it |
+| `/roxas:sprint` | Chapter 4: builds with tests and records the results | Whether to accept the sprint |
+| `/roxas:evaluate` | Chapter 5: independent review | What happens next |
+
+### Tools
+
+| Command | What it does |
+| --- | --- |
+| `/roxas:world` | Opens the 3D world. Add `demo` for a sample, or `stop` to close it |
+| `/roxas:pdf` | Combines the chapters into one PDF |
+| `/roxas:setup` | Shows and installs optional skill packs |
+
+Chapters are optional. Small fixes and existing projects do not need them. Project documents are kept in `docs/roxas/`.
+
+## How it works
+
+In a project Roxas has learned, your main chat becomes the lead. It reads the maps, gives larger tasks to the right helper, checks the work, and reports to you. It adds to Claude Code's normal instructions and does not replace your `CLAUDE.md`, skills, commands, or hooks.
 
 | Agent | Model | Job |
 | --- | --- | --- |
-| Roxas (the main chat) | Your choice (Opus suggested) | Talks with you, plans, checks the work |
-| scout | Sonnet | Maps one area of an existing codebase |
-| researcher | Sonnet | One cited answer per question |
-| builder | Sonnet, then Opus if stuck | One task with tests |
-| writer | Sonnet | Long chapters |
-| formatter | Haiku | Mechanical formatting |
-| evaluator | Opus | Independent review, with no editing tools |
+| Lead (your main chat) | Your choice, Opus suggested | Talks with you, plans, and checks the work |
+| Scout | Sonnet | Maps one area of a codebase |
+| Researcher | Sonnet | Answers one question, with sources |
+| Builder | Sonnet, then Opus if stuck | Builds one task, with tests |
+| Writer | Sonnet | Writes long documents |
+| Formatter | Haiku | Tidies formatting |
+| Evaluator | Opus | Reviews independently, with no editing tools |
 
-Change a model in `agents/<name>.md`.
+To change a model, edit `agents/<name>.md`.
+
+<details>
+<summary><b>More about project maps</b></summary>
+
+- `/roxas:learn` writes a short map to `docs/roxas/00-codebase.md`: how to run the project, how it fits together, its rules, and what to be careful with. Add an area, such as `/roxas:learn payments`, to focus on it.
+- Running it again updates only what changed. It does not change project code.
+- Claude Code memory is treated as notes to check against the code. It is never edited.
+- Maps are private by default, using git's own exclude file. Ask for a shared map if your team should have it.
+- Maps of connected repos stay in `~/.roxas/groups` on your computer, outside every repo.
+
+</details>
+
+<details>
+<summary><b>More about optional skills</b></summary>
+
+`/roxas:setup` offers packs for every project, websites, research, large codebases, and 2D game art. They are listed in `catalog/skills.json` and pinned to exact commits. They are third-party code, so look at what you install. To update one, review the new version and change its `ref`.
+
+</details>
 
 ## The 3D world
 
-The world opens by itself when you start or resume a session in a project Roxas has learned or started. It does not open a second page, and it stays closed in cloud and `claude -p` runs. To turn this off, set the environment variable `ROXAS_WORLD=off`.
+The world opens by itself when you start or resume a session in a project Roxas knows. You can also open it with `/roxas:world`.
 
-`/roxas:world` opens the local page by hand. Your main chat appears as Silim, an original character named after *takipsilim*, twilight. While he waits for you he sits at the island's edge with a chili ice cream. When you send a message he swaps his bomber jacket for work gear and goes to the clock tower, and he carries a lantern when helpers are out. Each subagent arrives gray, walks to its workplace, and gains color as it works. `/roxas:world demo` plays a sample.
+![The Roxas world at rest: Silim sits at the edge of the island, waiting](docs/images/resting.png)
 
-- The island has its own life: a train, birds, clouds, falling leaves, fireflies, and a cat. With reduced motion turned on in your system, these stay still.
-- The music is original and made in the browser as it plays. It starts at your first click, and fills in as more agents work. The panel has a switch and a volume control, and remembers both.
-- It listens on `127.0.0.1` only, and uses no tokens.
-- Hooks record activity only while it is open: agent names, models, tool names, file names, project folder name, and short task labels. Never prompts, commands, or file contents.
-- The activity record is in `~/.roxas` and is deleted when the world closes normally. Your connected-repo maps, also there, are kept.
+Your main chat appears as **Silim**, an original character named after *takipsilim*, the Filipino word for twilight. He sits at the island's edge with a chili ice cream while he waits for you, and gears up when there is work to do. Every helper arrives with a look of their own, first in gray, and gains color as they work. Their tools and main color show their role.
 
-## Suggested skills
+The soundtrack is original: six pieces, composed anew each time they play and shuffled so they do not loop. It starts at your first click, fills in as more helpers work, and has volume and Next controls. If your system asks for reduced motion, the scenery stays still.
 
-`catalog/skills.json` lists them in packs, pinned to exact commits. They are third-party code, so look at what you install. To update a skill, review the new version and change its `ref`.
+*Both screenshots show sample activity.*
+
+## Privacy
+
+- The world runs only on your computer, at `127.0.0.1`, and uses no tokens.
+- It records activity only while it is open: agent names, models, tool names, file names, the project folder name, and short task labels. It never records prompts, commands, or file contents.
+- That record is deleted when the world closes normally. Maps of connected repos are kept.
+
+## Settings
+
+Set these as environment variables.
+
+| Variable | Effect |
+| --- | --- |
+| `ROXAS_LEAD=off` | Your main chat does not take the lead role |
+| `ROXAS_WORLD=off` | The world does not open by itself |
 
 ## Development
 
@@ -86,4 +156,10 @@ claude plugin validate . --strict
 claude --plugin-dir .
 ```
 
-See [NOTICE.md](NOTICE.md) for credits. This is a personal project, not connected to any game or publisher.
+Raise `version` in `.claude-plugin/plugin.json` with each release, or installed copies will not update.
+
+## Credits and license
+
+Roxas is available under the [MIT License](LICENSE). See [NOTICE.md](NOTICE.md) for third-party credits.
+
+This is an independent personal project. It is not affiliated with Anthropic or with any game or publisher.

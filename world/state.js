@@ -1,6 +1,6 @@
 // Turns hook events into the state the world draws. No drawing here, so it can be tested in Node.
 export const ROLES = {
-  orchestrator: { name: 'Roxas', place: 'Clock tower', color: 0xffc56b },
+  orchestrator: { name: 'Silim', place: 'Clock tower', color: 0xffc56b },
   researcher: { name: 'Researcher', place: 'Library', color: 0x6fb7ff },
   builder: { name: 'Builder', place: 'Forge', color: 0xff8a4c },
   writer: { name: 'Writer', place: 'Study', color: 0x7fdc9a },
@@ -34,7 +34,7 @@ export function describe(tool, d) {
   return ['read', 'write'].includes(toolKind(tool)) ? `${verb} ${d || 'files'}` : verb;
 }
 
-// Roxas is always there. The first chat that shows activity takes his place, so he never stands twice for one chat.
+// Silim, the lead, is always there. The first chat that shows activity takes his place, so he never stands twice for one chat.
 const resting = () => ({ id: 'lead', session: '', role: 'orchestrator', type: 'main chat', project: '', model: '', task: '', doing: 'Waiting for you', state: 'idle', calls: 0, fails: 0, start: 0, last: 0, end: 0 });
 export const newWorld = () => ({ agents: new Map([['lead', resting()]]), log: [], waiting: [], calls: 0, finished: 0 });
 
@@ -106,7 +106,7 @@ export function apply(w, ev) {
   return null;
 }
 
-/** Drops agents that finished a while ago, and main chats that have been quiet for two hours. Roxas himself stays, and rests. */
+/** Drops agents that finished a while ago, and main chats that have been quiet for two hours. The lead himself stays, and rests. */
 export function prune(w, now, keepMs = 12_000) {
   const gone = [];
   for (const a of w.agents.values()) {

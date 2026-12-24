@@ -66,7 +66,7 @@ Change a model in `agents/<name>.md`.
 
 The world opens by itself when you start or resume a session in a project Roxas has learned or started. It does not open a second page, and it stays closed in cloud and `claude -p` runs. To turn this off, set the environment variable `ROXAS_WORLD=off`.
 
-`/roxas:world` opens the local page by hand. Roxas stands at the clock tower from the start. Each subagent arrives gray, walks to its workplace, and gains color as it works. `/roxas:world demo` plays a sample.
+`/roxas:world` opens the local page by hand. Your main chat appears as Silim, an original character named after *takipsilim*, twilight. While he waits for you he sits at the island's edge with a chili ice cream. When you send a message he swaps his bomber jacket for work gear and goes to the clock tower, and he carries a lantern when helpers are out. Each subagent arrives gray, walks to its workplace, and gains color as it works. `/roxas:world demo` plays a sample.
 
 - The island has its own life: a train, birds, clouds, falling leaves, fireflies, and a cat. With reduced motion turned on in your system, these stay still.
 - The music is original and made in the browser as it plays. It starts at your first click, and fills in as more agents work. The panel has a switch and a volume control, and remembers both.

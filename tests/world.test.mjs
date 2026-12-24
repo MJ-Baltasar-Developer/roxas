@@ -5,7 +5,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import http from 'node:http';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { toEvent } from '../hooks/event.mjs';
 import { apply, modelName, newWorld, prune, roleOf } from '../world/state.js';
 import { readProject } from '../world/project.mjs';
@@ -71,6 +71,17 @@ test('Roxas stands in the world before anyone works, and becomes the first chat'
 
 const hook = (home, input) => spawnSync(process.execPath, [join(root, 'hooks/record.mjs')], { input, env: { ...process.env, ROXAS_HOME: home }, encoding: 'utf8' });
 const payload = JSON.stringify({ session_id: 's', hook_event_name: 'PreToolUse', tool_name: 'Read', tool_input: { file_path: 'a.ts' } });
+test('the lead changes look between waiting and working', async () => {
+  const three = pathToFileURL(join(root, 'world/vendor/three.module.js')).href, src = readFileSync(join(root, 'world/lead.js'), 'utf8').replace("from 'three'", `from '${three}'`);
+  const { createLead } = await import('data:text/javascript,' + encodeURIComponent(src));
+  const lead = createLead(), shown = () => { let n = ''; lead.g.traverse(o => { n += o.visible ? 1 : 0; }); return n; };
+  const rest = shown();
+  assert.equal(lead.wear(false, true), false); assert.equal(shown(), rest, 'no lantern while waiting');
+  assert.equal(lead.wear(true, false), true); const work = shown(); assert.notEqual(work, rest);
+  assert.equal(lead.wear(true, true), false); assert.notEqual(shown(), work, 'helpers bring the lantern');
+  assert.equal(lead.wear(false, false), true); assert.equal(shown(), rest);
+  lead.move(1, false, false, true); assert.equal(lead.arms.length, 2);
+});
 test('the recorder is silent and records nothing while the world is closed', t => {
   const d = tmp(t);
   for (const stale of [false, true]) {
@@ -106,7 +117,7 @@ test('server: live events reach the page, other hosts are refused, stop cleans u
   const child = spawn(process.execPath, [join(root, 'world/server.mjs'), '--project', d, '--port', '0'], { env });
   t.after(() => child.kill());
   const url = await new Promise((ok, no) => { child.stdout.on('data', b => { const m = /http:\S+/.exec(b); if (m) ok(m[0]); }); child.on('exit', () => no(new Error('exited'))); });
-  for (const p of ['', 'app.js', 'state.js', 'demo.js', 'life.js', 'music.js', 'three.module.js', 'three.core.js', 'OrbitControls.js', 'project']) assert.equal((await fetch(url + p)).status, 200, p);
+  for (const p of ['', 'app.js', 'state.js', 'demo.js', 'life.js', 'lead.js', 'music.js', 'three.module.js', 'three.core.js', 'OrbitControls.js', 'project']) assert.equal((await fetch(url + p)).status, 200, p);
   assert.equal((await fetch(url + '../hooks/record.mjs')).status, 404);
   assert.equal((await fetch(url + 'stop', { method: 'POST' })).status, 405);
   const port = new URL(url).port;

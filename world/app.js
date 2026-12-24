@@ -3,6 +3,7 @@ import { OrbitControls } from '/OrbitControls.js';
 import { ROLES, apply, newWorld, prune } from '/state.js';
 import { demoProject, playDemo } from '/demo.js';
 import { createLife } from '/life.js';
+import { createLead } from '/lead.js';
 import { createMusic } from '/music.js';
 
 const $ = id => document.getElementById(id);
@@ -21,14 +22,14 @@ catch { fail('This browser could not start 3D graphics. The activity list still 
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0xc9707a, 60, 150);
 const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 400);
-camera.position.set(0, 25, 41);
+camera.position.set(0, 25, 47); // far enough back to see the lead resting at the front rim
 let controls;
 if (renderer) {
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
   $('view').append(renderer.domElement);
   controls = new OrbitControls(camera, renderer.domElement);
-  controls.target.set(0, 2.5, 0);
+  controls.target.set(0, 0, 0);
   controls.enableDamping = true; controls.enablePan = false;
   controls.minDistance = 14; controls.maxDistance = 75; controls.maxPolarAngle = 1.45;
   controls.autoRotate = !calm; controls.autoRotateSpeed = 0.25;
@@ -169,18 +170,24 @@ function home(role, slot) {
   const row = Math.floor(slot / 4), col = slot % 4;
   return places[station(role)].group.localToWorld(new THREE.Vector3((col - 1.5) * 1.7, 0.15, 0.4 + row * 1.6));
 }
+/** Where the lead rests: the rim of the island, facing out to the sunset. */
+function rest(slot) { const a = 1.75 + (slot % 2 ? -1 : 1) * Math.ceil(slot / 2) * 0.1; return new THREE.Vector3(Math.cos(a) * 23.3, 0.2, Math.sin(a) * 23.3); }
 function makeBody(a) {
+  if (a.role === 'orchestrator') return place(a, createLead());
   const g = new THREE.Group(), cloth = mat(0x77727f), trim = mat(0x3c3346);
   add(g, G.cone(0.62, 1.55, 9), cloth, 0, 0.78); add(g, G.ball(0.4, 1), cloth, 0, 1.62); add(g, G.cone(0.34, 0.5, 8), cloth, 0, 2.02, -0.08).rotation.x = -0.35;
   add(g, G.ball(0.29, 1), trim, 0, 1.6, 0.17);
   for (const x of [-0.1, 0.1]) { const e = add(g, G.ball(0.045, 0), eyeMat, x, 1.64, 0.44); e.castShadow = false; }
   const arms = [-1, 1].map(s => { const p = new THREE.Group(); p.position.set(s * 0.36, 1.2, 0.05); add(p, G.cyl(0.09, 0.14, 0.65, 6), cloth, s * 0.05, -0.28, 0.05); g.add(p); return p; });
-  const slot = freeSlot(a.role), target = home(a.role, slot);
+  return place(a, { g, cloth, arms });
+}
+function place(a, look) {
+  const { g } = look, slot = freeSlot(a.role), target = look.wear && a.state !== 'working' ? rest(slot) : home(a.role, slot);
   g.position.copy(a.role === 'orchestrator' ? target : new THREE.Vector3(0, 0.2, 5));
   if (a.role === 'orchestrator') g.scale.setScalar(1.25);
   scene.add(g);
   const tag = label('who'); const name = document.createElement('b'), doing = document.createElement('i'); tag.el.append(name, doing);
-  const b = { g, cloth, arms, role: a.role, slot, target, tag, name, doing, pulse: 0, shake: 0, seed: Math.random() * 9, colour: new THREE.Color(ROLES[a.role].color), leaving: false, fade: 1 };
+  const b = { ...look, role: a.role, slot, target, tag, name, doing, pulse: 0, shake: 0, seed: Math.random() * 9, colour: new THREE.Color(ROLES[a.role].color), leaving: false, fade: 1 };
   bodies.set(a.id, b);
   return b;
 }
@@ -291,6 +298,7 @@ function frame(now) {
   const dt = Math.min((now - before) / 1000, 0.1), t = now / 1000; before = now;
   for (const [id, b] of bodies) {
     const a = world.agents.get(id); if (!a) continue;
+    if (b.wear) b.target = a.state === 'working' ? home(b.role, b.slot) : rest(b.slot);
     dir.subVectors(b.target, b.g.position).setY(0);
     const far = dir.length(), moving = far > 0.08;
     if (moving) {
@@ -306,10 +314,16 @@ function frame(now) {
     b.g.position.y = b.target.y + (calm ? 0 : step);
     b.g.rotation.z = calm ? 0 : Math.sin(t * 40) * 0.1 * b.shake;
     b.arms.forEach((p, i) => { p.rotation.x = calm ? 0 : moving ? Math.sin(t * 9 + i * Math.PI) * 0.7 : busy ? -0.7 - Math.sin(t * 7 + i * 1.7) * (0.15 + b.pulse * 0.5) : 0; });
-    const own = b.role === 'orchestrator' ? 1 : Math.min(1, a.calls / 8);
-    b.cloth.color.lerpColors(GRAY, b.colour, own); b.cloth.emissive.copy(b.colour); b.cloth.emissiveIntensity = own * 0.15 + b.pulse * 0.35;
+    const own = Math.min(1, a.calls / 8);
+    if (b.wear) {
+      const helpers = busy && [...world.agents.values()].some(x => x.session === a.session && x.role !== 'orchestrator' && !x.end);
+      if (b.wear(busy, helpers)) for (let i = 0; i < 6; i++) spark(head(b), busy ? 0x5fc4cc : 0xffc56b);
+      b.move(t, moving, busy, calm);
+      b.sit = (b.sit ?? 0) + ((busy || moving ? 0 : 1) - (b.sit ?? 0)) * Math.min(1, dt * 5);
+      b.g.position.y -= b.sit * (b.hip * 1.25 + 0.05);
+    } else { b.cloth.color.lerpColors(GRAY, b.colour, own); b.cloth.emissive.copy(b.colour); b.cloth.emissiveIntensity = own * 0.15 + b.pulse * 0.35; }
     if (b.leaving && !moving) { b.fade = Math.max(0.001, b.fade - dt * 0.9); b.g.scale.setScalar(b.fade); b.tag.el.style.opacity = b.fade < 0.6 ? 0 : 1; } else if (!b.leaving && b.fade < 1) { b.fade = 1; b.g.scale.setScalar(b.role === 'orchestrator' ? 1.25 : 1); b.tag.el.style.opacity = 1; }
-    b.tag.pos.copy(b.g.position); b.tag.pos.y += b.role === 'orchestrator' ? 3.2 : 2.7;
+    b.tag.pos.copy(b.g.position); b.tag.pos.y += b.role === 'orchestrator' ? 3.5 : 2.7;
     const who = (a.role === 'guest' ? a.type : ROLES[a.role].name) + (a.model ? ` · ${a.model}` : '');
     if (b.name.textContent !== who) b.name.textContent = who;
     if (b.doing.textContent !== a.doing) b.doing.textContent = a.doing;

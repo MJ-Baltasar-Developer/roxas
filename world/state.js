@@ -10,6 +10,20 @@ export const ROLES = {
   guest: { name: 'Guest', place: 'Camp', color: 0xff9ec4 },
 };
 
+// Places you can visit. A place's key is the role that works there.
+export const PLACES = {
+  orchestrator: { name: 'Clock tower', about: 'Where your main chat works. Silim plans here, sends out helpers, and checks what they bring back. The five lamps light up as chapters are finished.' },
+  rest: { name: 'Quiet edge', about: 'Where Silim waits for your next message, usually with an ice cream. After ten quiet minutes he falls asleep.' },
+  researcher: { name: 'Library', about: 'Researchers answer one question at a time from trusted sources, and give a link for each outside claim. Used by /roxas:plan.' },
+  builder: { name: 'Forge', about: 'Builders make one approved task at a time, starting with a test. The fire burns brighter while they work. Used by /roxas:sprint.' },
+  writer: { name: 'Study', about: 'Writers turn notes and findings into the longer chapters, using only what they were given.' },
+  formatter: { name: 'Press', about: 'Formatters tidy tables, headings, links, and spelling without changing the meaning.' },
+  evaluator: { name: 'Watchtower', about: 'Evaluators review finished work they did not build, and report what is wrong. They cannot edit files. Used by /roxas:evaluate.' },
+  guest: { name: 'Camp', about: 'Scouts set out from here to map code they have not seen before. Visitors, such as Claude Code\'s built-in agents, stay here too.' },
+};
+export const placeOf = a => (a.id === 'lead' && a.state !== 'working' ? 'rest' : a.role === 'scout' ? 'guest' : a.role);
+export const whoIsAt = (w, key) => [...w.agents.values()].filter(a => !a.end && placeOf(a) === key);
+
 export const roleOf = type => {
   const m = /^roxas:(\w+)$/.exec(type || '');
   return m && m[1] !== 'orchestrator' && ROLES[m[1]] ? m[1] : 'guest';

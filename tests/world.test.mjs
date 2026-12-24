@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import http from 'node:http';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { toEvent } from '../hooks/event.mjs';
-import { apply, asleep, modelName, newWorld, prune, roleOf } from '../world/state.js';
+import { PLACES, ROLES, apply, asleep, modelName, newWorld, prune, roleOf, whoIsAt } from '../world/state.js';
 import { TRACKS, compose, playlist } from '../world/song.js';
 import { readProject } from '../world/project.mjs';
 
@@ -89,6 +89,14 @@ test('a closed chat leaves with its helpers, and late events do not bring it bac
   assert.equal(ev('one', 'Stop'), null); assert.equal(w.agents.get('lead').session, '');
   ev('three', 'UserPromptSubmit'); assert.equal(w.agents.get('lead').session, 'three', 'the next chat wakes him');
   const { hooks } = JSON.parse(readFileSync(join(root, 'hooks/hooks.json'), 'utf8')); assert.ok(!hooks.SessionEnd[0].hooks[0].async, 'must finish before the chat is gone');
+});
+test('every role has a described place, and each place knows who is there', () => {
+  for (const role of Object.keys(ROLES)) assert.ok(role === 'scout' || PLACES[role].about.length > 40, role);
+  const w = newWorld(0), ev = (e, x) => apply(w, { t: 1000, s: 's', e, ...x }), at = k => whoIsAt(w, k).map(a => a.id);
+  assert.deepEqual([at('rest'), at('orchestrator')], [['lead'], []]);
+  ev('UserPromptSubmit'); ev('SubagentStart', { a: 'b', k: 'roxas:builder' }); ev('SubagentStart', { a: 'c', k: 'roxas:scout' }); ev('SubagentStart', { a: 'd', k: 'Explore' });
+  assert.deepEqual([at('rest'), at('orchestrator'), at('builder'), at('guest')], [[], ['lead'], ['b'], ['c', 'd']]);
+  ev('SubagentStop', { a: 'b' }); assert.deepEqual(at('builder'), []);
 });
 test('every piece stays in key, fits its bars, and is new each time', () => {
   for (const track of TRACKS) {

@@ -10,7 +10,7 @@
   * { box-sizing: border-box }
   body { margin: 0; height: 100vh; overflow: hidden; background: #2b1a3a; color: var(--ink); font: 14px/1.45 "Segoe UI", system-ui, sans-serif }
   #view, #view canvas { position: absolute; inset: 0; display: block }
-  #labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden }
+  #labels { isolation: isolate; position: absolute; inset: 0; pointer-events: none; overflow: hidden }
   .tag { position: absolute; left: 0; top: 0; text-align: center; white-space: nowrap; will-change: transform; text-shadow: 0 1px 4px #1a0f24 }
   .tag b { display: block; font-size: 13px } .tag i { font-style: normal; font-size: 12px; background: var(--panel); border-radius: 4px; padding: 1px 7px; display: inline-block; max-width: 230px; overflow: hidden; text-overflow: ellipsis }
   .place { color: var(--soft); font-size: 12px }
@@ -25,6 +25,12 @@
   #sound { display: flex; align-items: center; gap: 12px; margin-top: 10px } #sound input { flex: 1; min-width: 0; accent-color: #ffc56b }
   #music { font: inherit; color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 5px 12px; cursor: pointer } #music[aria-pressed="true"] { background: #ffc56b; color: #2b1a3a; font-weight: 600 }
   #track { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px } #next { font: inherit; color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 2px 10px; cursor: pointer }
+  .small, #places button { font: inherit; font-size: 12px; color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 2px 10px; cursor: pointer } .small:hover, #places button:hover { background: rgba(255, 214, 170, .14) } button:focus-visible { outline: 2px solid #ffc56b; outline-offset: 2px }
+  .row { margin-top: 8px } #places { display: flex; flex-wrap: wrap; gap: 5px } #places button[aria-pressed="true"] { background: #ffc56b; color: #2b1a3a; font-weight: 600 }
+  .tag.place { pointer-events: auto; cursor: pointer; padding: 3px 6px } .tag.place:hover { color: var(--ink); text-decoration: underline }
+  #place { position: absolute; right: 16px; bottom: 16px; width: 320px; max-height: calc(100vh - 32px); overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px }
+  #place h2 { font: 600 19px/1.2 Georgia, serif; color: var(--ink); margin: 0 0 6px } #place h3 { font-size: 13px; color: var(--soft); margin: 12px 0 4px } #place-who li { padding: 5px 0; border-top: 1px solid var(--line) } #back { margin-top: 10px }
+  @media (max-width: 700px) { #place { top: 8px; bottom: auto; left: 8px; right: 8px; width: auto; max-height: 40vh } }
   [hidden] { display: none !important }
   @media (max-width: 700px) { aside { top: auto; bottom: 8px; left: 8px; right: 8px; width: auto; max-height: 38vh } }
 </style>
@@ -40,10 +46,17 @@
   <div id="sound"><button type="button" id="music" aria-pressed="false">Music off</button><input type="range" id="volume" min="0" max="100" aria-label="Volume"></div>
   <p class="sub" id="track" hidden><span>Playing: <span id="title"></span></span><button type="button" id="next">Next</button></p>
   <p class="sub" id="hint" hidden>Click anywhere to start the music</p>
+  <div class="row"><button type="button" id="camera" class="small" aria-pressed="true">Camera moving</button></div>
+  <h2>Places</h2><ul id="places"></ul>
   <h2>Chapters</h2><ul id="chapters"></ul><p class="sub" id="tasks"></p>
   <h2>Who is here</h2><ul id="agents"></ul>
   <h2>Recent</h2><ul id="log"></ul>
 </aside>
+<section id="place" aria-label="Place" hidden>
+  <h2 id="place-name"></h2><p id="place-about"></p>
+  <h3>Here now</h3><ul id="place-who"></ul>
+  <button type="button" id="back" class="small">Back to the island</button>
+</section>
 <div id="error" role="alert" hidden></div>
 <script type="module" src="/app.js"></script>
 </body>

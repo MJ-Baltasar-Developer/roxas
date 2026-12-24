@@ -131,7 +131,11 @@ Your main chat appears as **Silim**, an original character named after *takipsil
 
 The soundtrack is original: six pieces, composed anew each time they play and shuffled so they do not loop. It starts at your first click, fills in as more helpers work, and has volume and Next controls. If your system asks for reduced motion, the scenery stays still.
 
-*Both screenshots show sample activity.*
+Click a place, such as the Forge or the Library, to fly there. You see who is working, what they are doing, and what the place is for. The camera drifts slowly around the island by itself, and a button in the panel can hold it still.
+
+![A visit to the Forge: two builders at work, and a card describing the place](docs/images/forge.png)
+
+*All screenshots show sample activity.*
 
 ## Privacy
 

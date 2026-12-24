@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from '/OrbitControls.js';
-import { ROLES, apply, asleep, newWorld, prune, whoIs } from '/state.js';
+import { PLACES, ROLES, apply, asleep, newWorld, prune, whoIs, whoIsAt } from '/state.js';
 import { demoProject, playDemo } from '/demo.js';
 import { createLife } from '/life.js';
 import { createLead } from '/lead.js';
@@ -23,7 +23,8 @@ const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0xc9707a, 60, 150);
 const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 400);
 camera.position.set(0, 25, 47); // far enough back to see the lead resting at the front rim
-let controls;
+let dirty = true, wasAsleep = false;
+let controls, touched = -1e9, flight = null, focus = null;
 if (renderer) {
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
@@ -31,9 +32,10 @@ if (renderer) {
   controls = new OrbitControls(camera, renderer.domElement);
   controls.target.set(0, 0, 0);
   controls.enableDamping = true; controls.enablePan = false;
-  controls.minDistance = 14; controls.maxDistance = 75; controls.maxPolarAngle = 1.45;
-  controls.autoRotate = !calm; controls.autoRotateSpeed = 0.25;
-  controls.addEventListener('start', () => { controls.autoRotate = false; });
+  controls.minDistance = 5; controls.maxDistance = 75; controls.maxPolarAngle = 1.45;
+  controls.autoRotateSpeed = 0.75; // one turn in about 80 seconds
+  for (const type of ['start', 'end']) controls.addEventListener(type, () => { touched = performance.now(); flight = null; });
+  renderer.domElement.addEventListener('wheel', () => { touched = performance.now(); }, { passive: true });
 }
 function fail(msg) { $('error').textContent = msg; $('error').hidden = false; }
 
@@ -56,7 +58,7 @@ function label(cls) {
   const l = { el, pos: new THREE.Vector3() }; labels.add(l); $('labels').append(el);
   return l;
 }
-function sign(text, pos) { const l = label('place'); l.el.textContent = text; l.pos.copy(pos); }
+function sign(key, pos) { const l = label('place'); l.el.textContent = PLACES[key].name; l.pos.copy(pos); l.el.addEventListener('click', () => visit(key)); }
 function placeLabels() {
   const taken = [];
   for (const l of labels) {
@@ -125,8 +127,12 @@ const lamps = Array.from({ length: 5 }, (_, i) => {
   return add(scene, G.ball(0.42, 0), mat(0x6d5a78), x, 2.25, z);
 });
 
-// Places for each role
-const places = {};
+// Places for each role. Each has an invisible shape to click, and a view to fly to.
+const places = {}, spots = {}, picks = [];
+function spot(key, x, z, r, h, from, look) {
+  const m = new THREE.Mesh(G.cyl(r, r, h, 12), new THREE.MeshBasicMaterial({ visible: false })); m.position.set(x, h / 2, z); m.userData.key = key;
+  scene.add(m); m.updateMatrixWorld(); picks.push(m); spots[key] = { from, look };
+}
 const order = ['researcher', 'builder', 'writer', 'formatter', 'evaluator', 'guest'];
 order.forEach((role, i) => {
   const a = i / order.length * Math.PI * 2, front = Math.sin(a) > 0.1;
@@ -143,8 +149,12 @@ order.forEach((role, i) => {
     guest() { add(g, G.cone(1.9, 2.8, 4), tint, -1, 1.5, -2, 0.7); for (let k = 0; k < 4; k++) add(g, G.cyl(0.1, 0.1, 1, 5), wood, 1.5, 0.25, -1, k * 0.8).rotation.z = 1.4; add(g, G.cone(0.32, 0.8, 6), mat(0xffa040, 1), 1.5, 0.65, -1); },
   })[role]();
   places[role] = { group: g, angle: a };
-  sign(ROLES[role].place, g.position.clone().setY(role === 'evaluator' ? 9 : 5));
+  sign(role, g.position.clone().setY(role === 'evaluator' ? 9 : 5));
+  spot(role, g.position.x, g.position.z, 3.8, role === 'evaluator' ? 8 : 5, g.localToWorld(new THREE.Vector3(0, 5.2, 10.5)), g.localToWorld(new THREE.Vector3(0, 1.7, -0.6)));
 });
+sign('orchestrator', new THREE.Vector3(0, 15.6, 0));
+spot('orchestrator', 0, 0, 5, 14, new THREE.Vector3(3, 7.5, 18), new THREE.Vector3(0, 3.6, 0));
+{ const p = rest(0), out = p.clone().setY(0).normalize(); spot('rest', p.x, p.z, 1.8, 3, out.clone().multiplyScalar(34).setY(5.5), out.clone().multiplyScalar(22.5).setY(0.8)); }
 const trees = [];
 for (let i = 0; i < 22; i++) {
   const a = (i + 0.5) / 22 * 6.283, near = order.some((_, k) => Math.abs(((a - k / 6 * 6.283 + 9.425) % 6.283) - Math.PI) < 0.24);
@@ -246,6 +256,54 @@ showSound();
 // ---------- Side panel ----------
 function item(parent, build) { const li = document.createElement('li'); build(li); parent.append(li); }
 const text = (tag, cls, s) => { const e = document.createElement(tag); if (cls) e.className = cls; e.textContent = s; return e; };
+// ---------- Visiting a place ----------
+const OVERVIEW = { from: camera.position.clone(), look: new THREE.Vector3() };
+function flyTo({ from, look }) {
+  if (!renderer) return;
+  const turn = p => Math.atan2(p.x, p.z), a = turn(camera.position), b = turn(from);
+  flight = { t: 0, a, by: Math.atan2(Math.sin(b - a), Math.cos(b - a)), r: Math.hypot(camera.position.x, camera.position.z), r2: Math.hypot(from.x, from.z), y: camera.position.y, y2: from.y, look: controls.target.clone(), look2: look };
+  if (calm) flight.t = 1; // reduced motion: go there at once
+}
+function visit(key) {
+  if (key === focus) key = null;
+  focus = key; touched = -1e9; flyTo(key ? spots[key] : OVERVIEW); dirty = true;
+}
+$('back').addEventListener('click', () => { if (focus) visit(null); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && focus) visit(null); });
+for (const key of Object.keys(PLACES)) item($('places'), li => { const b = text('button', '', PLACES[key].name); b.type = 'button'; b.dataset.key = key; b.addEventListener('click', () => visit(key)); li.append(b); });
+let drifting = saved('roxas-camera', calm ? 'off' : 'on') === 'on';
+const showCamera = () => { $('camera').textContent = drifting ? 'Camera moving' : 'Camera still'; $('camera').setAttribute('aria-pressed', String(drifting)); };
+$('camera').addEventListener('click', () => { drifting = !drifting; touched = -1e9; keep('roxas-camera', drifting ? 'on' : 'off'); showCamera(); });
+showCamera();
+if (renderer) {
+  const ray = new THREE.Raycaster(), at = new THREE.Vector2(), view = renderer.domElement; let down = null;
+  const under = e => { at.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); ray.setFromCamera(at, camera); return ray.intersectObjects(picks)[0]?.object.userData.key; };
+  view.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+  view.addEventListener('pointerup', e => { const tap = down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6; down = null; const key = tap && under(e); if (key && key !== focus) visit(key); });
+  view.addEventListener('pointermove', e => { if (!e.buttons) view.style.cursor = under(e) ? 'pointer' : 'grab'; });
+}
+function moveCamera(dt, t, now) {
+  if (flight) {
+    const f = flight; f.t = Math.min(1, f.t + dt / 1.8);
+    const k = f.t * f.t * (3 - 2 * f.t), a = f.a + f.by * k, r = f.r + (f.r2 - f.r) * k;
+    camera.position.set(Math.sin(a) * r, f.y + (f.y2 - f.y) * k, Math.cos(a) * r); controls.target.lerpVectors(f.look, f.look2, k);
+    if (f.t === 1) flight = null;
+  }
+  const free = drifting && !flight && now - touched > 6000; // after you move the view, it waits a little before drifting again
+  controls.autoRotate = free && !focus;
+  if (!free) return;
+  if (focus) camera.position.sub(controls.target).applyAxisAngle(camera.up, Math.cos(t * 0.35) * 0.1 * dt).add(controls.target); // a slow sway, so the props never hide the agents
+  else camera.position.y += Math.sin(t * 0.12) * 0.45 * dt;
+}
+function placeCard() {
+  $('place').hidden = !focus;
+  for (const b of $('places').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.key === focus));
+  if (!focus) return;
+  $('place-name').textContent = PLACES[focus].name; $('place-about').textContent = PLACES[focus].about; $('place-who').replaceChildren();
+  const here = whoIsAt(world, focus);
+  if (!here.length) item($('place-who'), li => { li.className = 'sub'; li.textContent = 'Nobody is here right now.'; });
+  for (const a of here) item($('place-who'), li => li.append(text('strong', '', whoIs(a)), text('span', 'sub', a.model ? `  ${a.model}` : ''), ...(a.task ? [text('div', 'sub', a.task)] : []), text('div', 'sub', doingNow(a))));
+}
 const doingNow = a => (asleep(a, Date.now()) ? 'Asleep' : a.doing);
 function panel() {
   $('name').textContent = project.name;
@@ -265,21 +323,21 @@ function panel() {
   });
   $('log').replaceChildren();
   for (const l of world.log.slice(-8).reverse()) item($('log'), li => { li.textContent = l.text; });
+  placeCard();
 }
-let dirty = true, wasAsleep = false;
 const greet = () => { if (renderer && !bodies.has('lead')) makeBody(world.agents.get('lead')); };
 greet();
 function take(ev, live) { react(apply(world, ev), live); dirty = true; }
 
 // ---------- Data ----------
 if (demo) {
-  project = demoProject; $('demo').hidden = false; $('link').textContent = 'Drag to look around, scroll to zoom';
+  project = demoProject; $('demo').hidden = false; $('link').textContent = 'Click a place to visit it. Drag to look around.';
   playDemo(ev => take(ev, true));
 } else {
   let live = false;
   const es = new EventSource('/events');
   es.addEventListener('reset', () => { live = false; for (const id of [...bodies.keys()]) removeBody(id); world = newWorld(); greet(); dirty = true; });
-  es.addEventListener('ready', () => { live = true; for (const id of prune(world, Date.now())) removeBody(id); $('link').textContent = 'Live. Drag to look around, scroll to zoom'; });
+  es.addEventListener('ready', () => { live = true; for (const id of prune(world, Date.now())) removeBody(id); $('link').textContent = 'Live. Click a place to visit it. Drag to look around.'; });
   es.onmessage = m => { try { take(JSON.parse(m.data), live); } catch (e) { console.error(e); } };
   es.onerror = () => { $('link').textContent = 'Disconnected. Run /roxas:world to open it again.'; };
   const load = () => fetch('/project').then(r => r.json()).then(p => { project = p; dirty = true; }).catch(() => {});
@@ -305,7 +363,7 @@ function frame(now) {
       const r = Math.hypot(next.x, next.z); if (r < 3.4) { next.x *= 3.4 / (r || 1); next.z *= 3.4 / (r || 1); const s = Math.sin(dt * 2), c = Math.cos(dt * 2); [next.x, next.z] = [next.x * c - next.z * s, next.x * s + next.z * c]; }
       b.g.position.set(next.x, b.g.position.y, next.z);
     }
-    const face = moving ? Math.atan2(dir.x, dir.z) : b.role === 'orchestrator' ? Math.atan2(b.g.position.x, b.g.position.z) : Math.atan2(-b.g.position.x, -b.g.position.z);
+    const face = moving ? Math.atan2(dir.x, dir.z) : b.role === 'orchestrator' ? Math.atan2(b.g.position.x, b.g.position.z) : Math.atan2(-b.g.position.x, -b.g.position.z) + (Math.sin(places[station(b.role)].angle) > 0.1 ? 2.3 : 0); // near the front, half turned to you
     b.g.rotation.y += Math.atan2(Math.sin(face - b.g.rotation.y), Math.cos(face - b.g.rotation.y)) * Math.min(1, dt * 8);
     b.pulse = Math.max(0, b.pulse - dt * 0.6); b.shake = Math.max(0, b.shake - dt * 1.2);
     const busy = a.state === 'working', step = moving ? Math.abs(Math.sin(t * 9 + b.seed)) * 0.18 : busy ? Math.sin(t * 2.4 + b.seed) * 0.04 + 0.04 : 0;
@@ -336,7 +394,7 @@ function frame(now) {
   life.update(dt, t, { builder: [...world.agents.values()].some(a => a.role === 'builder' && a.state === 'working') });
   const d = new Date(), min = d.getMinutes() + d.getSeconds() / 60;
   for (const [p, hour] of hands) p.rotation.z = -(hour ? (d.getHours() % 12 + min / 60) / 12 : min / 60) * Math.PI * 2;
-  controls.update(); renderer.render(scene, camera); placeLabels();
+  moveCamera(dt, t, now); controls.update(dt); renderer.render(scene, camera); placeLabels();
 }
 if (renderer) renderer.setAnimationLoop(frame);
 panel();

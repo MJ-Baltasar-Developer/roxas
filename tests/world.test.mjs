@@ -96,11 +96,12 @@ test('the playlist plays everything before it shuffles, and never repeats a piec
 });
 test('helpers look different from each other, and each keeps its own look', async () => {
   const three = pathToFileURL(join(root, 'world/vendor/three.module.js')).href, src = readFileSync(join(root, 'world/people.js'), 'utf8').replace("from 'three'", `from '${three}'`);
-  const { LOOKS, createPerson, pickLook } = await import('data:text/javascript,' + encodeURIComponent(src));
+  const { LOOKS, createHooded, createPerson, pickLook } = await import('data:text/javascript,' + encodeURIComponent(src));
   const ids = Array.from({ length: 200 }, (_, i) => `agent-${i}`), looks = ids.map(pickLook);
   assert.equal(new Set(looks.map(l => JSON.stringify(l))).size, 200); assert.deepEqual(pickLook('agent-7'), looks[7]);
   for (const k of Object.keys(LOOKS)) assert.equal(new Set(looks.map(l => l[k])).size, LOOKS[k].length, k);
-  for (const id of ids) { const p = createPerson(id, ['builder', 'scout', 'guest', 'orchestrator'][id.length % 4], 0xff8a4c); p.paint(1, 0); p.stride(1, true, false); assert.equal(p.arms.length, 2); }
+  const roles = ['builder', 'researcher', 'writer', 'formatter', 'evaluator', 'scout', 'guest', 'orchestrator'];
+  ids.forEach((id, i) => { for (const make of [createHooded, createPerson]) { const p = make(id, roles[i % 8], 0xff8a4c); p.paint(1, 0); p.stride(1, true, false); assert.equal(p.arms.length, 2); } });
 });
 test('the lead changes look between waiting and working', async () => {
   const three = pathToFileURL(join(root, 'world/vendor/three.module.js')).href, src = readFileSync(join(root, 'world/lead.js'), 'utf8').replace("from 'three'", `from '${three}'`);

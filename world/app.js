@@ -4,7 +4,7 @@ import { ROLES, apply, newWorld, prune, whoIs } from '/state.js';
 import { demoProject, playDemo } from '/demo.js';
 import { createLife } from '/life.js';
 import { createLead } from '/lead.js';
-import { createPerson } from '/people.js';
+import { createHooded, createPerson } from '/people.js';
 import { createMusic } from '/music.js';
 
 const $ = id => document.getElementById(id);
@@ -172,7 +172,7 @@ function home(role, slot) {
 /** Where the lead rests: the rim of the island, facing out to the sunset. */
 function rest(slot) { const a = 1.75 + (slot % 2 ? -1 : 1) * Math.ceil(slot / 2) * 0.1; return new THREE.Vector3(Math.cos(a) * 23.3, 0.2, Math.sin(a) * 23.3); }
 function makeBody(a) {
-  return place(a, a.id === 'lead' ? createLead() : createPerson(a.id, a.role, ROLES[a.role].color));
+  return place(a, a.id === 'lead' ? createLead() : (['guest', 'orchestrator'].includes(a.role) ? createPerson : createHooded)(a.id, a.role, ROLES[a.role].color));
 }
 function place(a, look) {
   const { g } = look, slot = freeSlot(a.role), target = look.wear && a.state !== 'working' ? rest(slot) : home(a.role, slot);

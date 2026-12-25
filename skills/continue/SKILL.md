@@ -12,7 +12,7 @@ Hint from the user: $ARGUMENTS
 Only read until the user picks the next step.
 
 1. Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/where.mjs" .` for branches, uncommitted files, stashes, and latest commits. In a connected group it covers every repo.
-2. Read the notes that fit: the project's own status, plan, or ticket files, `docs/roxas/STATUS.md`, the group's `MAP.md`, and the memory files whose descriptions match. Your memory index is already loaded; open only the notes that matter.
+2. Read the notes that fit: the project's own status, plan, or ticket files, `docs/roxas/STATUS.md` or `HANDOFF.md`, the group's `MAP.md`, and the memory files whose descriptions match. Your memory index is already loaded; open only the notes that matter.
 3. For each unfinished piece, read its diff, not only the commit titles. Use the user's own commits to tell their work from a teammate's.
 4. Compare the notes with git. When they disagree, git shows what happened; say which note is out of date.
 5. Report briefly:

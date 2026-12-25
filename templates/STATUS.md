@@ -14,6 +14,14 @@ Last evaluated commit: none
 ## Now
 What works, and what is half done.
 
+## Built
+The latest finished work, newest first, at most 5. One line each: what it does, the main files, and how it was checked.
+None yet.
+
+## Do not repeat
+What was tried and dropped, or decided against, and why.
+None.
+
 ## Next step
 The one exact thing to do next.
 

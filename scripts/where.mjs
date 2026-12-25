@@ -24,7 +24,7 @@ function one(dir) {
   add('Unmerged branches', some(open, 8));
   const trees = lines(git('worktree', 'list')); add('Worktrees', trees.length > 1 ? some(trees, 5) : '');
   add('Your git name', git('config', 'user.name'));
-  add('Roxas notes', ['STATUS.md', '00-codebase.md'].filter(f => existsSync(join(root, 'docs/roxas', f))).map(f => `docs/roxas/${f}`).join(', '));
+  add('Roxas notes', ['docs/roxas/STATUS.md', 'docs/roxas/00-codebase.md', 'HANDOFF.md'].filter(f => existsSync(join(root, f))).join(', '));
   out.push('Latest commits:', ...lines(git('log', '-8', '--format=- %h %cs %an: %s')));
   return out.join('\n');
 }

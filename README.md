@@ -65,7 +65,7 @@ Restart Claude Code afterwards. If the 3D world is open, close it first with `/r
 | `/roxas:learn` | Maps a project and its existing workflow | Whether the map is private or shared |
 | `/roxas:connect` | Maps how repos depend on each other | Which repos belong together |
 | `/roxas:continue` | Finds unfinished work | The next step |
-| `/roxas:handoff` | Writes a status page for another session or laptop | Whether to commit and push it |
+| `/roxas:handoff` | Writes what was built and what comes next, for another session, laptop, or agent. Once a project has the page, Roxas also updates it when work is finished | Whether to commit and push it |
 
 ### Plan and build
 

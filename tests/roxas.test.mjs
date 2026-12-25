@@ -16,7 +16,7 @@ const tmp = t => { const d = mkdtempSync(join(tmpdir(), 'roxas-test-')); t.after
 test('every skill and agent has a matching name, and referenced files exist', () => {
   for (const s of readdirSync(join(root, 'skills'))) {
     const md = readFileSync(join(root, 'skills', s, 'SKILL.md'), 'utf8');
-    assert.match(md, new RegExp(`^name: ${s}$`, 'm')); assert.match(md, /^disable-model-invocation: true$/m);
+    assert.match(md, new RegExp(`^name: ${s}$`, 'm')); assert.equal(/^disable-model-invocation: true$/m.test(md), s !== 'handoff', 'only handoff may run without being typed');
     for (const m of md.matchAll(/\$\{CLAUDE_PLUGIN_ROOT\}\/([\w./-]+)/g)) assert.ok(existsSync(join(root, m[1])), m[1]);
     for (const m of md.matchAll(/`roxas:(\w+)`/g)) assert.ok(existsSync(join(root, 'agents', m[1] + '.md')), m[1]);
   }
@@ -56,6 +56,17 @@ const repo = (base, name, files) => {
   for (const [f, body] of Object.entries(files)) { mkdirSync(join(d, f, '..'), { recursive: true }); writeFileSync(join(d, f), body); }
   run(d, 'add', '-f', '.'); run(d, 'commit', '-qm', 'first'); return d;
 };
+test('a session is told to keep the handoff page current, and when it is behind', t => {
+  const d = repo(tmp(t), 'app', { 'a.js': '1', 'HANDOFF.md': 'notes' });
+  assert.match(start(d), /HANDOFF\.md says/); assert.match(start(d), /run the roxas:handoff skill/);
+  assert.doesNotMatch(start(d), /behind|approved Chapter 3|has not learned/);
+  assert.doesNotMatch(start(d, { CLAUDE_CODE_ENTRYPOINT: 'sdk-cli' }), /roxas:handoff skill/, 'automated runs do not write notes');
+  writeFileSync(join(d, 'a.js'), '2'); run(d, 'commit', '-qam', 'later');
+  assert.match(start(d), /HANDOFF\.md is 1 commit behind/);
+  writeFileSync(join(d, 'HANDOFF.md'), 'new notes'); assert.doesNotMatch(start(d), /behind/, 'an edited page is current');
+  mkdirSync(join(d, 'docs/roxas'), { recursive: true }); writeFileSync(join(d, 'docs/roxas/STATUS.md'), '');
+  assert.match(start(d), /Keep docs\/roxas\/STATUS\.md current/); assert.doesNotMatch(start(d), /HANDOFF\.md/); assert.ok(start(d).length < 4000);
+});
 test('ways lists the setup already in use, by name, without secrets', t => {
   const base = tmp(t), config = join(base, 'config');
   const d = repo(base, 'shop', {

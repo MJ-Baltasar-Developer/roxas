@@ -61,6 +61,10 @@ test('a session is told to keep the handoff page current, and when it is behind'
   assert.match(start(d), /HANDOFF\.md says/); assert.match(start(d), /run the roxas:handoff skill/);
   assert.doesNotMatch(start(d), /behind|approved Chapter 3|has not learned/);
   assert.doesNotMatch(start(d, { CLAUDE_CODE_ENTRYPOINT: 'sdk-cli' }), /roxas:handoff skill/, 'automated runs do not write notes');
+  assert.match(start(d), /ask the user whether to add this line to AGENTS\.md/);
+  assert.doesNotMatch(start(d, { CLAUDE_CODE_ENTRYPOINT: 'sdk-cli' }), /AGENTS\.md/);
+  writeFileSync(join(d, 'AGENTS.md'), 'House rules'); assert.match(start(d), /ask the user whether to add/, 'an AGENTS.md without the pointer still needs it');
+  writeFileSync(join(d, 'AGENTS.md'), 'House rules\nBefore project work, read HANDOFF.md.'); assert.doesNotMatch(start(d), /ask the user whether to add/);
   writeFileSync(join(d, 'a.js'), '2'); run(d, 'commit', '-qam', 'later');
   assert.match(start(d), /HANDOFF\.md is 1 commit behind/);
   writeFileSync(join(d, 'HANDOFF.md'), 'new notes'); assert.doesNotMatch(start(d), /behind/, 'an edited page is current');

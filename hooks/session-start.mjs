@@ -33,8 +33,12 @@ if (map) out.push(
 if (note) {
   if (!status) out.push('HANDOFF.md says what earlier sessions built and what comes next. Read it before project work, and check it against git.');
   if (leads && !automated) out.push(
-    `Keep ${note} current without being asked: when a piece of work is finished and checked, or the user is stopping, run the roxas:handoff skill. ` +
+    `Keep ${note} current without being asked: when a piece of work is finished and checked, or the user is stopping, run the roxas:handoff skill before your final reply. Do not edit the page by hand instead, because the skill has checks you would miss. ` +
     'Skip it after questions or when nothing changed. It never commits or pushes by itself.');
+  const pointed = ['AGENTS.md', 'GEMINI.md'].some(f => { try { return readFileSync(join(project, f), 'utf8').includes(note); } catch { return false; } });
+  if (leads && !automated && !pointed) out.push(
+    `Other agents, such as Antigravity, cannot find ${note} yet, because the root AGENTS.md does not mention it. When you report the first finished piece of work, ask the user whether to add this line to AGENTS.md, and add it only if they agree: ` +
+    `"Before project work, read ${note}. It says what was built and what comes next. Update it when you finish a piece of work." Ask once per session.`);
   const last = git('log', '-1', '--format=%H', '--', note);
   const behind = last && !git('status', '--porcelain', '--', note) ? Number(git('rev-list', '--count', `${last}..HEAD`)) : 0;
   if (behind) out.push(`${note} is ${behind} commit${behind > 1 ? 's' : ''} behind. Read those commits too, because the note does not cover them.`);

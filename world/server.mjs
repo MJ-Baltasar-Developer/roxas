@@ -14,6 +14,14 @@ const opt = n => { const i = args.indexOf(n); return i < 0 ? undefined : args[i 
 const here = dirname(fileURLToPath(import.meta.url));
 const project = resolve(opt('--project') || '.');
 const IDLE_MS = 30 * 60_000;
+const version = JSON.parse(readFileSync(join(here, '../.claude-plugin/plugin.json'), 'utf8')).version;
+
+/** True when version a is older than b. A world from before versions were recorded has none, so it counts as older. */
+function older(a, b) {
+  const [x, y] = [a, b].map(v => String(v || '0').split('.').map(n => parseInt(n, 10) || 0));
+  for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0);
+  return false;
+}
 
 function openBrowser(url) {
   if (process.env.ROXAS_BROWSER === 'none') return;
@@ -36,13 +44,24 @@ if (has('--stop')) {
   else console.log('The world is not open.');
   process.exit(0);
 }
-if (old) { // one world for every project: it follows the work
+let kept = '', viewers = '';
+if (old) viewers = await fetch(`http://127.0.0.1:${old.port}/viewers`).then(r => r.text()).catch(() => '');
+// A world left open across a plugin update still runs the old code. Take its place, and keep what it recorded.
+let replaced = false;
+if (old && older(old.version, version)) {
+  try { kept = readFileSync(EVENTS, 'utf8'); } catch {}
+  await fetch(`http://127.0.0.1:${old.port}/stop`, { method: 'POST', headers: { 'x-roxas-id': old.id } }).catch(() => {});
+  for (let i = 0; i < 30 && !replaced; i++) {
+    replaced = !(await running());
+    if (!replaced) await new Promise(ok => setTimeout(ok, 100));
+  }
+}
+if (old && !replaced) { // one world for every project: it follows the work
   await fetch(`http://127.0.0.1:${old.port}/add`, { method: 'POST', headers: { 'x-roxas-id': old.id }, body: project }).catch(() => {});
   const url = `http://127.0.0.1:${old.port}/${suffix}`;
   console.log(`Roxas world is already open: ${url}`);
   // --auto, from the session hook, opens a page only if none is open.
-  const viewers = has('--auto') ? await fetch(`http://127.0.0.1:${old.port}/viewers`).then(r => r.text()).catch(() => '') : '';
-  if (has('--open') || viewers === '0') openBrowser(url);
+  if (has('--open') || (has('--auto') && viewers === '0')) openBrowser(url);
   process.exit(0);
 }
 
@@ -52,10 +71,10 @@ const map = index.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1];
 const csp = `default-src 'none'; script-src 'self' 'sha256-${createHash('sha256').update(map).digest('base64')}'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'`;
 const files = { '/app.js': 'app.js', '/state.js': 'state.js', '/demo.js': 'demo.js', '/life.js': 'life.js', '/lead.js': 'lead.js', '/people.js': 'people.js', '/song.js': 'song.js', '/music.js': 'music.js', '/three.module.js': 'vendor/three.module.js', '/three.core.js': 'vendor/three.core.js', '/OrbitControls.js': 'vendor/OrbitControls.js' };
 
-const clients = new Set(), known = [project];
+const clients = new Set(), known = [project, ...(replaced && old.project ? [old.project] : [])];
 let recent = [], offset = 0, tail = '', lastSeen = Date.now();
 mkdirSync(HOME, { recursive: true });
-writeFileSync(EVENTS, '');
+writeFileSync(EVENTS, kept);
 
 function poll() {
   let fd;
@@ -101,7 +120,7 @@ const server = http.createServer((req, res) => {
   }
   if (path === '/events') {
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', 'cross-origin-resource-policy': 'same-origin' });
-    res.write('event: reset\ndata: {}\n\n' + recent.map(l => `data: ${l}\n\n`).join('') + 'event: ready\ndata: {}\n\n');
+    res.write(`event: reset\ndata: ${JSON.stringify({ version })}\n\n` + recent.map(l => `data: ${l}\n\n`).join('') + 'event: ready\ndata: {}\n\n');
     clients.add(res);
     req.on('close', () => { clients.delete(res); lastSeen = Date.now(); });
     return;
@@ -123,7 +142,7 @@ server.on('error', e => {
 });
 server.on('listening', () => {
   const port = server.address().port;
-  writeFileSync(FLAG, JSON.stringify({ port, id, project }));
+  writeFileSync(FLAG, JSON.stringify({ port, id, project, version }));
   setInterval(poll, 200);
   setInterval(() => {
     const now = new Date();
@@ -134,6 +153,7 @@ server.on('listening', () => {
   }, 30_000);
   const url = `http://127.0.0.1:${port}/${suffix}`;
   console.log(`Roxas world: ${url}`);
-  if (has('--open') || has('--auto')) openBrowser(url);
+  // A page already open on the replaced world reconnects by itself.
+  if (has('--open') || (has('--auto') && !(replaced && Number(viewers) > 0 && port === old.port))) openBrowser(url);
 });
-server.listen(Number(opt('--port') || 4813), '127.0.0.1');
+server.listen(Number(opt('--port') || (replaced && old.port) || 4813), '127.0.0.1');

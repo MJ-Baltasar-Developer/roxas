@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, utimesSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, utimesSync, rmSync, cpSync } from 'node:fs';
 import { spawn, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -197,6 +197,31 @@ test('a session opens the world only for a person in a Roxas project', async t =
   const again = spawnSync(process.execPath, [join(root, 'world/server.mjs'), '--project', d, '--auto'], { env: base, encoding: 'utf8', timeout: 20_000 });
   assert.equal(again.status, 0); assert.match(again.stdout, /already open/);
   assert.equal(readFileSync(flag, 'utf8'), before, 'the open world is reused');
+});
+test('a world left open by an older version is replaced, and a newer one is kept', async t => {
+  let env;
+  t.after(() => spawnSync(process.execPath, [join(root, 'world/server.mjs'), '--stop'], { env }));
+  const home = tmp(t), d = tmp(t), copy = tmp(t), flag = join(home, 'world.json');
+  env = { ...process.env, ROXAS_HOME: home, ROXAS_BROWSER: 'none' };
+  const a = join(d, 'one'), b = join(d, 'two');
+  for (const p of [a, b]) { mkdirSync(join(p, 'docs/roxas'), { recursive: true }); writeFileSync(join(p, 'docs/roxas/STATUS.md'), `# Status: ${p === a ? 'First' : 'Second'}\n`); }
+  cpSync(join(root, 'world'), join(copy, 'world'), { recursive: true }); mkdirSync(join(copy, '.claude-plugin'));
+  const open = (dir, project, v) => {
+    if (v) writeFileSync(join(copy, '.claude-plugin/plugin.json'), JSON.stringify({ version: v }));
+    const child = spawn(process.execPath, [join(dir, 'world/server.mjs'), '--project', project, '--auto', ...(v ? ['--port', '0'] : [])], { env });
+    t.after(() => child.kill());
+    return new Promise((ok, no) => { child.stdout.on('data', s => ok({ child, out: String(s) })); child.on('error', no); child.on('exit', () => no(new Error('exited'))); });
+  };
+  const read = () => JSON.parse(readFileSync(flag, 'utf8'));
+  const first = await open(copy, a, '0.9.0'), before = read(), gone = new Promise(ok => first.child.on('exit', ok));
+  hook(home, payload); const recorded = readFileSync(join(home, 'events.jsonl'), 'utf8'); assert.ok(recorded);
+  const second = await open(root, b); await gone;
+  const after = read(); assert.notEqual(after.id, before.id); assert.equal(after.port, before.port, 'an open page can reconnect');
+  assert.equal(readFileSync(join(home, 'events.jsonl'), 'utf8'), recorded, 'what was recorded is kept');
+  for (const [n, title] of [['one', 'First'], ['two', 'Second']]) assert.equal((await (await fetch(`http://127.0.0.1:${after.port}/project?name=${n}`)).json()).name, title);
+  const ended = new Promise(ok => second.child.on('exit', ok)); spawnSync(process.execPath, [join(root, 'world/server.mjs'), '--stop'], { env }); await ended;
+  await open(copy, a, '99.0.0'); const newer = read();
+  assert.match((await open(root, b)).out, /already open/); assert.equal(read().id, newer.id, 'a newer world is not replaced');
 });
 test('server: live events reach the page, other hosts are refused, stop cleans up', async t => {
   const d = tmp(t), env = { ...process.env, ROXAS_HOME: d };

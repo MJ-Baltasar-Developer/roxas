@@ -346,9 +346,9 @@ if (demo) {
   project = demoProject; $('demo').hidden = false; $('link').textContent = 'Click a place to visit it. Drag to look around.';
   playDemo(ev => take(ev, true));
 } else {
-  let live = false;
+  let live = false, version;
   const es = new EventSource('/events');
-  es.addEventListener('reset', () => { live = false; for (const id of [...bodies.keys()]) removeBody(id); world = newWorld(); greet(); dirty = true; });
+  es.addEventListener('reset', m => { const v = JSON.parse(m.data).version; if (version && v !== version) { location.reload(); return; } version = v; live = false; for (const id of [...bodies.keys()]) removeBody(id); world = newWorld(); greet(); dirty = true; });
   es.addEventListener('ready', () => { live = true; for (const id of prune(world, Date.now())) removeBody(id); $('link').textContent = 'Live. Click a place to visit it. Drag to look around.'; });
   es.onmessage = m => { try { take(JSON.parse(m.data), live); } catch (e) { console.error(e); } };
   es.onerror = () => { $('link').textContent = 'Disconnected. Run /roxas:world to open it again.'; };

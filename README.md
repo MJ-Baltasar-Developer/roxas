@@ -140,7 +140,7 @@ Click a place, such as the Forge or the Library, to fly there. You see who is wo
 ## Privacy
 
 - The world runs only on your computer, at `127.0.0.1`, and uses no tokens.
-- It records activity only while it is open: agent names, models, tool names, file names, the project folder name, and short task labels. It never records prompts, commands, or file contents.
+- It records activity only while it is open: agent names, models, tool names, file names, the name of the project folder being worked in, and short labels for tasks and steps, such as "Run the tests". It never records prompts, commands, or file contents.
 - That record is deleted when the world closes normally. Maps of connected repos are kept.
 
 ## Settings

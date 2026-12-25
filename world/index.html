@@ -17,6 +17,7 @@
   aside { position: absolute; top: 16px; left: 16px; width: 288px; max-height: calc(100vh - 32px); overflow: auto; scrollbar-width: thin; scrollbar-color: #7d5a78 transparent; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px }
   h1 { font: 600 20px/1.2 Georgia, serif; margin: 0 } h2 { font-size: 13px; margin: 16px 0 6px; color: var(--soft); font-weight: 600 }
   p { margin: 4px 0 } ul { list-style: none; margin: 0; padding: 0 } #agents li { padding: 6px 0; border-top: 1px solid var(--line) }
+  #now { margin: 10px 0; padding: 8px 10px; border-left: 3px solid #ffc56b; background: rgba(255, 214, 170, .1) } #doing { font-size: 15px; font-weight: 600; overflow-wrap: anywhere } #name, #step { overflow-wrap: anywhere } #now p { margin: 0 }
   .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px }
   .sub { color: var(--soft); font-size: 12px; overflow-wrap: anywhere } #chapters li { color: var(--soft) } #chapters li.done { color: var(--ink) }
   #log { font-size: 12px; color: var(--soft) } #log li { margin: 3px 0; overflow-wrap: anywhere }
@@ -40,7 +41,10 @@
 <div id="view" aria-hidden="true"></div>
 <div id="labels" aria-hidden="true"></div>
 <aside aria-label="Activity">
+  <p class="sub">Working on</p>
   <h1 id="name">Roxas world</h1>
+  <p class="sub" id="step"></p>
+  <div id="now"><p class="sub">Doing now</p><p id="doing">Waiting for you</p><p class="sub" id="last"></p></div>
   <p class="sub" id="link">Connecting</p>
   <p id="demo" hidden>Demo: sample activity, not real</p>
   <div id="sound"><button type="button" id="music" aria-pressed="false">Music off</button><input type="range" id="volume" min="0" max="100" aria-label="Volume"></div>

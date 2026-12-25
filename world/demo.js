@@ -24,7 +24,7 @@ const steps = [
   [1000, sub('e1', 'evaluator', O, 'PreToolUse', { tool: 'Read', d: 'goals.ts' })], [1000, sub('e1', 'evaluator', O, 'PreToolUse', { tool: 'Bash' })],
   [1200, sub('e1', 'evaluator', O, 'PreToolUse', { tool: 'Grep' })], [1200, sub('e1', 'evaluator', O, 'SubagentStop')], [1500, main('Stop')],
 ];
-export const demoProject = { name: 'Demo project', chapters: ['Problem', 'Related work', 'Methodology', 'Results', 'Evaluation'].map((title, i) => ({ n: i + 1, title, done: i < 3 })), tasks: { todo: 3, doing: 2, done: 1 } };
+export const demoProject = { name: 'Demo project', chapters: ['Problem', 'Related work', 'Methodology', 'Results', 'Evaluation'].map((title, i) => ({ n: i + 1, title, done: i < 3 })), tasks: { todo: 3, doing: 2, done: 1 }, phase: 'Sprint 1', task: '01: savings goals' };
 export function playDemo(emit) {
   let i = 0, round = 0;
   const next = () => {

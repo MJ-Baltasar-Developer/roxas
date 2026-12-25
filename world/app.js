@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from '/OrbitControls.js';
-import { PLACES, ROLES, apply, asleep, newWorld, prune, whoIs, whoIsAt } from '/state.js';
+import { PLACES, ROLES, apply, asleep, current, newWorld, prune, whoIs, whoIsAt } from '/state.js';
 import { demoProject, playDemo } from '/demo.js';
 import { createLife } from '/life.js';
 import { createLead } from '/lead.js';
@@ -13,7 +13,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const station = role => (role === 'scout' ? 'guest' : role); // scouts share the camp with guests
 const css = c => '#' + c.toString(16).padStart(6, '0');
 let world = newWorld();
-let project = { name: 'Roxas world', chapters: [], tasks: { todo: 0, doing: 0, done: 0 } };
+let project = { name: 'Roxas world', chapters: [], tasks: { todo: 0, doing: 0, done: 0 }, phase: '', task: '' };
 
 // ---------- Scene ----------
 let renderer;
@@ -306,7 +306,12 @@ function placeCard() {
 }
 const doingNow = a => (asleep(a, Date.now()) ? 'Asleep' : a.doing);
 function panel() {
+  const now = current(world), step = project.task ? `Task ${project.task}` : project.phase;
+  if (now.project && now.project !== showing) load(now.project);
   $('name').textContent = project.name;
+  $('doing').textContent = now.doing; $('last').textContent = now.last ? `Last step: ${now.last}` : '';
+  $('step').textContent = step.length > 140 ? `${step.slice(0, 139).trimEnd()}…` : step;
+  document.title = `${project.name}: ${now.doing}`;
   $('chapters').replaceChildren();
   if (!project.chapters.length) item($('chapters'), li => { li.textContent = 'No chapters here. They are optional.'; });
   for (const c of project.chapters) item($('chapters'), li => { li.className = c.done ? 'done' : ''; li.textContent = `${c.done ? '✓' : '○'} ${c.n}. ${c.title}`; });
@@ -325,6 +330,13 @@ function panel() {
   for (const l of world.log.slice(-8).reverse()) item($('log'), li => { li.textContent = l.text; });
   placeCard();
 }
+// The project on show follows the work, not the folder the chat was opened in.
+let showing = '';
+function load(name = showing) {
+  if (demo) return;
+  if (name !== showing) { showing = name; project = { name, chapters: [], tasks: { todo: 0, doing: 0, done: 0 }, phase: '', task: '' }; }
+  fetch(`/project?name=${encodeURIComponent(name)}`).then(r => r.json()).then(p => { if (name === showing) { project = p; dirty = true; } }).catch(() => {});
+}
 const greet = () => { if (renderer && !bodies.has('lead')) makeBody(world.agents.get('lead')); };
 greet();
 function take(ev, live) { react(apply(world, ev), live); dirty = true; }
@@ -340,8 +352,7 @@ if (demo) {
   es.addEventListener('ready', () => { live = true; for (const id of prune(world, Date.now())) removeBody(id); $('link').textContent = 'Live. Click a place to visit it. Drag to look around.'; });
   es.onmessage = m => { try { take(JSON.parse(m.data), live); } catch (e) { console.error(e); } };
   es.onerror = () => { $('link').textContent = 'Disconnected. Run /roxas:world to open it again.'; };
-  const load = () => fetch('/project').then(r => r.json()).then(p => { project = p; dirty = true; }).catch(() => {});
-  load(); setInterval(load, 5000);
+  load(); setInterval(() => load(), 5000);
 }
 setInterval(() => { for (const id of prune(world, Date.now())) { removeBody(id); dirty = true; } const s = asleep(world.agents.get('lead'), Date.now()); if (s !== wasAsleep) { wasAsleep = s; dirty = true; } if (dirty) { dirty = false; panel(); } }, 250);
 

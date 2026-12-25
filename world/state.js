@@ -45,6 +45,8 @@ export function describe(tool, d) {
   const verb = { read: 'Reading', write: 'Writing', run: 'Running a command', web: 'Searching the web', delegate: 'Sending out an agent' }[toolKind(tool)];
   if (tool === 'Skill') return `Using ${d || 'a skill'}`;
   if (tool === 'SubagentHandback') return 'Reporting back';
+  if (toolKind(tool) === 'run' && d) return d;
+  if (toolKind(tool) === 'delegate' && d) return `${verb}: ${d}`;
   if (!verb) return `Using ${(tool || 'a tool').replace(/^mcp__.*__/, '').replace(/[_-]/g, ' ')}`;
   return ['read', 'write'].includes(toolKind(tool)) ? `${verb} ${d || 'files'}` : verb;
 }
@@ -68,6 +70,15 @@ function agent(w, ev, main) {
   a.last = ev.t;
   if (ev.m) a.model = modelName(ev.m) || a.model;
   return a;
+}
+/** What to show at the top: the main chat that is busy, or else the latest one, with its project and current step. */
+export function current(w) {
+  const chats = [...w.agents.values()].filter(a => a.role === 'orchestrator' && !a.end && a.session);
+  const a = chats.sort((x, y) => (y.state === 'working') - (x.state === 'working') || y.last - x.last)[0];
+  if (!a) return { project: '', doing: 'Waiting for you', last: '' };
+  const helpers = [...w.agents.values()].filter(x => x.session === a.session && x.role !== 'orchestrator' && !x.end);
+  const doing = a.state !== 'working' && helpers.length ? `Waiting for ${helpers.length === 1 ? 'a helper' : `${helpers.length} helpers`}: ${helpers.map(x => x.task || x.doing).join(', ')}` : a.doing;
+  return { project: a.project, doing, last: a.step && a.step !== doing ? a.step : '' };
 }
 function log(w, ev, a, text) {
   w.log.push({ t: ev.t, role: a.role, text });
@@ -121,7 +132,8 @@ export function apply(w, ev) {
   const a = agent(w, ev, main);
   if (ev.e === 'PreToolUse') {
     a.state = 'working'; a.calls++; w.calls++;
-    a.doing = describe(ev.tool, ev.d);
+    a.doing = a.step = describe(ev.tool, ev.d);
+    if (ev.w) a.project = ev.w;
     if (toolKind(ev.tool) === 'delegate' && ev.d) w.waiting.push({ s: ev.s, k: ev.child, d: ev.d });
     if (w.waiting.length > 50) w.waiting.shift();
     return { kind: 'tool', id: a.id, tool: toolKind(ev.tool) };

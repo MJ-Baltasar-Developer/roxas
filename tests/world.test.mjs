@@ -7,9 +7,9 @@ import { join } from 'node:path';
 import http from 'node:http';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { toEvent } from '../hooks/event.mjs';
-import { PLACES, ROLES, apply, asleep, modelName, newWorld, prune, roleOf, whoIsAt } from '../world/state.js';
+import { PLACES, ROLES, apply, asleep, current, modelName, newWorld, prune, roleOf, whoIsAt } from '../world/state.js';
 import { TRACKS, compose, playlist } from '../world/song.js';
-import { readProject } from '../world/project.mjs';
+import { findProject, readProject } from '../world/project.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const tmp = t => { const d = mkdtempSync(join(tmpdir(), 'roxas-test-')); t.after(() => rmSync(d, { recursive: true, force: true, maxRetries: 5 })); return d; };
@@ -17,13 +17,38 @@ const tmp = t => { const d = mkdtempSync(join(tmpdir(), 'roxas-test-')); t.after
 test('events leave out prompts, commands, contents and full paths', () => {
   const secret = 'TOPSECRET';
   for (const h of [
-    { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: secret, description: secret } },
+    { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: secret, description: 'Run the tests' } },
     { hook_event_name: 'PreToolUse', tool_name: 'Write', tool_input: { file_path: `C:\\${secret}\\a.ts`, content: secret } },
     { hook_event_name: 'UserPromptSubmit', prompt: secret },
     { hook_event_name: 'SubagentStop', agent_id: 'x', last_assistant_message: secret },
     { hook_event_name: 'PreToolUse', tool_name: 'Agent', tool_input: { prompt: secret, description: 'ok', subagent_type: 'roxas:builder' } },
   ]) assert.ok(!JSON.stringify(toEvent({ session_id: 's', cwd: `/${secret}/proj`, ...h })).includes(secret), h.hook_event_name);
   assert.equal(toEvent({ session_id: 's', hook_event_name: 'PreToolUse', tool_name: 'Edit', tool_input: { file_path: 'C:\\x\\a.ts' } }).d, 'a.ts');
+});
+test('the project shown follows the work into another repo, by name only', t => {
+  const d = tmp(t), home = join(d, 'home'), other = join(d, 'other'), git = p => p.replace(/\\/g, '/').replace(/^([A-Za-z]):/, (_, c) => `/${c.toLowerCase()}`);
+  for (const p of [home, other]) mkdirSync(join(p, '.git'), { recursive: true });
+  mkdirSync(join(other, 'src'));
+  const at = (tool_name, tool_input) => toEvent({ session_id: 's', hook_event_name: 'PreToolUse', cwd: home, tool_name, tool_input });
+  assert.equal(at('Edit', { file_path: join(other, 'src/new.ts') }).w, 'other');
+  assert.equal(at('Bash', { command: `cd ${git(join(other, 'src'))} && npm test` }).w, 'other');
+  assert.equal(at('PowerShell', { command: `Set-Location "${other}"; npm test` }).w, 'other');
+  assert.equal(at('Bash', { command: 'npm test' }).w, 'home');
+  assert.equal(at('Read', { file_path: join(d, 'loose.txt') }).w, undefined, 'files outside a repo change nothing');
+  assert.equal(at('WebSearch', { query: 'x' }).w, undefined);
+  assert.ok(!JSON.stringify(at('Bash', { command: `cd ${other}`, description: 'Look' })).includes('npm') && !JSON.stringify(at('Edit', { file_path: join(other, 'a.ts') })).includes('roxas-test-'));
+  assert.equal(findProject('other', [home]), other); assert.equal(findProject('..', [home]), null); assert.equal(findProject('missing', [home]), null);
+});
+test('the top of the panel says which project and what is happening', () => {
+  const w = newWorld(), ev = (e, x) => apply(w, { t: 1000, s: 's', e, p: 'home', ...x });
+  assert.deepEqual(current(w), { project: '', doing: 'Waiting for you', last: '' });
+  ev('UserPromptSubmit'); assert.deepEqual(current(w), { project: 'home', doing: 'Thinking', last: '' });
+  ev('PreToolUse', { tool: 'Bash', d: 'Run the tests', w: 'other' }); assert.deepEqual(current(w), { project: 'other', doing: 'Run the tests', last: '' });
+  ev('SubagentStart', { a: 'b', k: 'roxas:builder' }); ev('PreToolUse', { a: 'b', tool: 'Edit', d: 'a.ts', w: 'third' });
+  assert.equal(current(w).project, 'other', 'a helper does not move the main chat');
+  ev('Stop'); assert.deepEqual(current(w), { project: 'other', doing: 'Waiting for a helper: Writing a.ts', last: 'Run the tests' });
+  ev('SubagentStop', { a: 'b' }); assert.deepEqual(current(w), { project: 'other', doing: 'Waiting for you', last: 'Run the tests' });
+  ev('UserPromptSubmit', { s: 'two', p: 'shop', t: 2000 }); assert.equal(current(w).project, 'shop', 'the busy chat is shown');
 });
 test('an agent arrives with its task, works, finishes, and is removed', () => {
   const w = newWorld(), ev = (e, x) => apply(w, { t: 1000, s: 's', e, ...x });

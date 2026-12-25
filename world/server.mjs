@@ -6,7 +6,7 @@ import { closeSync, mkdirSync, openSync, readFileSync, readSync, rmSync, statSyn
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { HOME, FLAG, EVENTS } from './paths.mjs';
-import { readProject } from './project.mjs';
+import { findProject, readProject } from './project.mjs';
 
 const args = process.argv.slice(2);
 const has = n => args.includes(n);
@@ -36,7 +36,8 @@ if (has('--stop')) {
   else console.log('The world is not open.');
   process.exit(0);
 }
-if (old && resolve(old.project) === project) {
+if (old) { // one world for every project: it follows the work
+  await fetch(`http://127.0.0.1:${old.port}/add`, { method: 'POST', headers: { 'x-roxas-id': old.id }, body: project }).catch(() => {});
   const url = `http://127.0.0.1:${old.port}/${suffix}`;
   console.log(`Roxas world is already open: ${url}`);
   // --auto, from the session hook, opens a page only if none is open.
@@ -44,7 +45,6 @@ if (old && resolve(old.project) === project) {
   if (has('--open') || viewers === '0') openBrowser(url);
   process.exit(0);
 }
-if (old) { console.error(`The world is open for another project (${old.project}). Run with --stop first.`); process.exit(1); }
 
 const id = createHash('sha256').update(`${process.pid}-${Date.now()}-${Math.random()}`).digest('hex');
 const index = readFileSync(join(here, 'index.html'), 'utf8').replace(/\r\n/g, '\n');
@@ -52,7 +52,7 @@ const map = index.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1];
 const csp = `default-src 'none'; script-src 'self' 'sha256-${createHash('sha256').update(map).digest('base64')}'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'`;
 const files = { '/app.js': 'app.js', '/state.js': 'state.js', '/demo.js': 'demo.js', '/life.js': 'life.js', '/lead.js': 'lead.js', '/people.js': 'people.js', '/song.js': 'song.js', '/music.js': 'music.js', '/three.module.js': 'vendor/three.module.js', '/three.core.js': 'vendor/three.core.js', '/OrbitControls.js': 'vendor/OrbitControls.js' };
 
-const clients = new Set();
+const clients = new Set(), known = [project];
 let recent = [], offset = 0, tail = '', lastSeen = Date.now();
 mkdirSync(HOME, { recursive: true });
 writeFileSync(EVENTS, '');
@@ -86,11 +86,19 @@ const server = http.createServer((req, res) => {
   const path = new URL(req.url, 'http://x').pathname;
   const send = (type, body) => res.writeHead(200, { 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': csp, 'cross-origin-resource-policy': 'same-origin' }).end(body);
   if (req.method === 'POST' && path === '/stop' && req.headers['x-roxas-id'] === id) { res.end('ok', () => quit()); return; }
+  if (req.method === 'POST' && path === '/add' && req.headers['x-roxas-id'] === id) {
+    let dir = '';
+    req.on('data', b => { if (dir.length < 4000) dir += b; }).on('end', () => { if (dir && !known.includes(dir)) known.push(dir); res.end('ok'); });
+    return;
+  }
   if (req.method !== 'GET') { res.writeHead(405).end(); return; }
   if (path === '/') return send('text/html; charset=utf-8', index);
   if (path === '/id') return send('text/plain', id);
   if (path === '/viewers') return send('text/plain', String(clients.size));
-  if (path === '/project') return send('application/json', JSON.stringify(readProject(project)));
+  if (path === '/project') {
+    const name = new URL(req.url, 'http://x').searchParams.get('name'), dir = name ? findProject(name, known) : project;
+    return send('application/json', JSON.stringify(dir ? readProject(dir) : { name, chapters: [], tasks: { todo: 0, doing: 0, done: 0 }, phase: '', task: '' }));
+  }
   if (path === '/events') {
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', 'cross-origin-resource-policy': 'same-origin' });
     res.write('event: reset\ndata: {}\n\n' + recent.map(l => `data: ${l}\n\n`).join('') + 'event: ready\ndata: {}\n\n');

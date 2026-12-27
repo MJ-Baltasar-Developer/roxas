@@ -14,7 +14,13 @@
 
 </div>
 
-![The Roxas island with sample activity: two builders at the forge, Silim by the lighthouse, and a panel that shows the Build stage](docs/images/working.png)
+<div align="center">
+
+[![Moving preview of the Roxas island at sunset: Silim waits by the water, builders work at the forge, and notes are saved at the lighthouse](docs/video/preview.webp)](docs/video/roxas-launch.mp4)
+
+**[Watch the video](docs/video/roxas-launch.mp4)** (43 seconds, with music). It shows sample activity.
+
+</div>
 
 ## What it does
 
@@ -131,6 +137,8 @@ The island sits in a bay at sunset, inspired by Manila Bay. It has nipa-roofed h
 ![The Roxas island at rest: Silim sits by the water with a cup of taho](docs/images/resting.png)
 
 **What it tells you**
+
+![The Roxas island with sample activity: two builders at the forge, Silim by the lighthouse, and a panel that shows the Build stage](docs/images/working.png)
 
 - **What is happening now**, in everyday words, such as "Builder: Changing a screen". The exact file name is in small print.
 - **Which stage the work is in:** Understand, Plan, Build, Check, or Remember. The stage is worked out from the steps Roxas sees, so treat it as a good guess. When it is your turn, it says so.

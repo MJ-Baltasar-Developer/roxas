@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Roxas world</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%23ffc56b'/%3E%3Cpath d='M8 4v4l3 2' stroke='%232b1a3a' stroke-width='1.6' fill='none'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 .8l2 4.9 5.3.4-4 3.4 1.2 5.2L8 11.9l-4.500 2.800 1.200-5.200-4-3.400 5.300-.4z' fill='%23ffb52e'/%3E%3C/svg%3E">
 <style>
   :root { --ink: #fff4e6; --soft: #d9c3cf; --panel: rgba(38, 22, 48, .82); --line: rgba(255, 214, 170, .22) }
   * { box-sizing: border-box }
@@ -16,7 +16,7 @@
   .place { color: var(--soft); font-size: 12px }
   aside { position: absolute; top: 16px; left: 16px; width: 288px; max-height: calc(100vh - 32px); overflow: auto; scrollbar-width: thin; scrollbar-color: #7d5a78 transparent; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px }
   h1 { font: 600 20px/1.2 Georgia, serif; margin: 0 } h2 { font-size: 13px; margin: 16px 0 6px; color: var(--soft); font-weight: 600 }
-  p { margin: 4px 0 } ul { list-style: none; margin: 0; padding: 0 } #agents li { padding: 6px 0; border-top: 1px solid var(--line) }
+  p { margin: 4px 0 } ul, ol { list-style: none; margin: 0; padding: 0 } #agents li { padding: 6px 0; border-top: 1px solid var(--line) }
   #now { margin: 10px 0; padding: 8px 10px; border-left: 3px solid #ffc56b; background: rgba(255, 214, 170, .1) } #doing { font-size: 15px; font-weight: 600; overflow-wrap: anywhere } #name, #step { overflow-wrap: anywhere } #now p { margin: 0 }
   .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px }
   .sub { color: var(--soft); font-size: 12px; overflow-wrap: anywhere } #chapters li { color: var(--soft) } #chapters li.done { color: var(--ink) }
@@ -32,6 +32,12 @@
   #place { position: absolute; right: 16px; bottom: 16px; width: 320px; max-height: calc(100vh - 32px); overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px }
   #place h2 { font: 600 19px/1.2 Georgia, serif; color: var(--ink); margin: 0 0 6px } #place h3 { font-size: 13px; color: var(--soft); margin: 12px 0 4px } #place-who li { padding: 5px 0; border-top: 1px solid var(--line) } #back { margin-top: 10px }
   @media (max-width: 700px) { #place { top: 8px; bottom: auto; left: 8px; right: 8px; width: auto; max-height: 40vh } }
+  .local { display: block; font-size: 11px; opacity: .8 } .job { font-size: 13px; overflow-wrap: anywhere }
+  #stages { counter-reset: s } #stages li { counter-increment: s; position: relative; padding: 4px 8px 4px 32px; border-radius: 6px; color: var(--soft) } #stages li::before { content: counter(s); position: absolute; left: 6px; top: 5px; width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--line); font-size: 11px; line-height: 16px; text-align: center }
+  #stages strong { display: block; line-height: 1.3 } #stages li.on { background: #ffc56b; color: #2b1a3a } #stages li.on .sub { color: #4b2f45 } #stages li.on::before { background: #2b1a3a; color: #ffc56b }
+  #turn { margin: 6px 0 0; font-weight: 600 } #tour-open { margin-top: 8px; width: 100%; padding: 6px 10px; font-size: 13px } #avoid { list-style: disc; padding-left: 18px; font-size: 12px; color: var(--soft) } #avoid li { margin: 3px 0; overflow-wrap: anywhere } #next-step { overflow-wrap: anywhere }
+  #tour { position: absolute; right: 16px; bottom: 16px; width: 360px; max-width: calc(100vw - 32px); background: var(--panel); border: 1px solid #ffc56b; border-radius: 8px; padding: 16px 18px } #tour h2 { font: 600 22px/1.2 Georgia, serif; color: var(--ink); margin: 2px 0 6px } #tour-about { font-size: 15px } #tour .row { display: flex; gap: 8px; margin-top: 12px } #tour button { font-size: 13px; padding: 5px 14px } #tour button:disabled { opacity: .4; cursor: default } #tour-next { background: #ffc56b; color: #2b1a3a; font-weight: 600 } #tour-next:hover { background: #ffd592 }
+  @media (max-width: 700px) { #tour { top: 8px; bottom: auto; left: 8px; right: 8px; width: auto } }
   [hidden] { display: none !important }
   @media (max-width: 700px) { aside { top: auto; bottom: 8px; left: 8px; right: 8px; width: auto; max-height: 38vh } }
 </style>
@@ -44,22 +50,31 @@
   <p class="sub">Working on</p>
   <h1 id="name">Roxas world</h1>
   <p class="sub" id="step"></p>
-  <div id="now"><p class="sub">Doing now</p><p id="doing">Waiting for you</p><p class="sub" id="last"></p></div>
+  <div id="now"><p class="sub">Doing now</p><p id="doing">Waiting for you</p><p class="sub" id="detail"></p><p class="sub" id="last"></p></div>
   <p class="sub" id="link">Connecting</p>
   <p id="demo" hidden>Demo: sample activity, not real</p>
+  <h2>How Roxas works</h2><ol id="stages"></ol>
+  <p id="turn" hidden>Your turn. Roxas waits for your message.</p>
+  <button type="button" id="tour-open" class="small">Show me how it works</button>
+  <h2>Who is here</h2><ul id="agents"></ul>
+  <div id="notes" hidden><h2>What Roxas remembers</h2><p class="sub" id="next-step"></p><p class="sub" id="avoid-title">Not to try again:</p><ul id="avoid"></ul></div>
+  <h2>What just happened</h2><ul id="log"></ul>
+  <h2>Written plan</h2><ul id="chapters"></ul><p class="sub" id="tasks"></p>
+  <h2>Places</h2><ul id="places"></ul>
+  <h2>Sound and camera</h2>
   <div id="sound"><button type="button" id="music" aria-pressed="false">Music off</button><input type="range" id="volume" min="0" max="100" aria-label="Volume"></div>
   <p class="sub" id="track" hidden><span>Playing: <span id="title"></span></span><button type="button" id="next">Next</button></p>
   <p class="sub" id="hint" hidden>Click anywhere to start the music</p>
   <div class="row"><button type="button" id="camera" class="small" aria-pressed="true">Camera moving</button></div>
-  <h2>Places</h2><ul id="places"></ul>
-  <h2>Chapters</h2><ul id="chapters"></ul><p class="sub" id="tasks"></p>
-  <h2>Who is here</h2><ul id="agents"></ul>
-  <h2>Recent</h2><ul id="log"></ul>
 </aside>
 <section id="place" aria-label="Place" hidden>
   <h2 id="place-name"></h2><p id="place-about"></p>
   <h3>Here now</h3><ul id="place-who"></ul>
   <button type="button" id="back" class="small">Back to the island</button>
+</section>
+<section id="tour" aria-live="polite" aria-label="How Roxas works" hidden>
+  <p class="sub" id="tour-count"></p><h2 id="tour-name"></h2><p id="tour-about"></p>
+  <div class="row"><button type="button" id="tour-back" class="small">Back</button><button type="button" id="tour-next" class="small">Next</button><button type="button" id="tour-close" class="small">Close</button></div>
 </section>
 <div id="error" role="alert" hidden></div>
 <script type="module" src="/app.js"></script>

@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import http from 'node:http';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { toEvent } from '../hooks/event.mjs';
-import { PLACES, ROLES, apply, asleep, current, modelName, newWorld, prune, roleOf, whoIsAt } from '../world/state.js';
+import { PLACES, ROLES, STAGES, apply, asleep, current, describe, fileKind, modelName, newWorld, prune, roleOf, stageOf, whoIsAt } from '../world/state.js';
 import { TRACKS, compose, playlist } from '../world/song.js';
 import { findProject, readProject } from '../world/project.mjs';
 
@@ -41,13 +41,13 @@ test('the project shown follows the work into another repo, by name only', t => 
 });
 test('the top of the panel says which project and what is happening', () => {
   const w = newWorld(), ev = (e, x) => apply(w, { t: 1000, s: 's', e, p: 'home', ...x });
-  assert.deepEqual(current(w), { project: '', doing: 'Waiting for you', last: '' });
-  ev('UserPromptSubmit'); assert.deepEqual(current(w), { project: 'home', doing: 'Thinking', last: '' });
-  ev('PreToolUse', { tool: 'Bash', d: 'Run the tests', w: 'other' }); assert.deepEqual(current(w), { project: 'other', doing: 'Run the tests', last: '' });
+  assert.deepEqual(current(w), { project: '', doing: 'Waiting for you', detail: '', last: '', stage: '' });
+  ev('UserPromptSubmit'); assert.deepEqual(current(w), { project: 'home', doing: 'Thinking', detail: '', last: '', stage: '' });
+  ev('PreToolUse', { tool: 'Bash', d: 'Run the tests', w: 'other' }); assert.deepEqual(current(w), { project: 'other', doing: 'Run the tests', detail: '', last: '', stage: 'check' });
   ev('SubagentStart', { a: 'b', k: 'roxas:builder' }); ev('PreToolUse', { a: 'b', tool: 'Edit', d: 'a.ts', w: 'third' });
   assert.equal(current(w).project, 'other', 'a helper does not move the main chat');
-  ev('Stop'); assert.deepEqual(current(w), { project: 'other', doing: 'Waiting for a helper: Writing a.ts', last: 'Run the tests' });
-  ev('SubagentStop', { a: 'b' }); assert.deepEqual(current(w), { project: 'other', doing: 'Waiting for you', last: 'Run the tests' });
+  ev('Stop'); assert.deepEqual(current(w), { project: 'other', doing: 'Waiting for a helper: Changing the code', detail: '', last: 'Run the tests', stage: 'build' });
+  ev('SubagentStop', { a: 'b' }); assert.deepEqual(current(w), { project: 'other', doing: 'Waiting for you', detail: '', last: 'Run the tests', stage: '' });
   ev('UserPromptSubmit', { s: 'two', p: 'shop', t: 2000 }); assert.equal(current(w).project, 'shop', 'the busy chat is shown');
 });
 test('an agent arrives with its task, works, finishes, and is removed', () => {
@@ -56,7 +56,7 @@ test('an agent arrives with its task, works, finishes, and is removed', () => {
   assert.equal(ev('SubagentStart', { a: 'b', k: 'roxas:builder' }).kind, 'arrive');
   ev('PreToolUse', { a: 'b', k: 'roxas:builder', m: 'claude-sonnet-5-6', tool: 'Edit', d: 'a.ts' });
   const a = w.agents.get('b');
-  assert.deepEqual([a.role, a.task, a.model, a.doing, a.calls], ['builder', 'Task 01', 'Sonnet 5.6', 'Writing a.ts', 1]);
+  assert.deepEqual([a.role, a.task, a.model, a.doing, a.detail, a.calls], ['builder', 'Task 01', 'Sonnet 5.6', 'Changing the code', 'a.ts', 1]);
   assert.equal(ev('SubagentStop', { a: 'b' }).kind, 'finish');
   assert.equal(ev('PreToolUse', { a: 'b', tool: 'Read' }), null, 'late events do not revive it');
   assert.equal(ev('SubagentStart', { a: 'b', k: 'roxas:builder' }).kind, 'arrive', 'a resumed agent returns');
@@ -71,6 +71,27 @@ test('tool events that beat SubagentStart, and helper agents, are handled', () =
   assert.equal(apply(w, { t: 3, s: 's', a: 'helper', e: 'SubagentStop' }), null);
   assert.deepEqual([...w.agents.keys()], ['lead', 'x']);
 });
+test('the notes shown are the next step and what not to try again, in plain text', t => {
+  const d = tmp(t); mkdirSync(join(d, 'docs/roxas'), { recursive: true });
+  writeFileSync(join(d, 'docs/roxas/STATUS.md'), '# Status: Shop\r\n\r\n## Do not repeat\r\nWhat was tried.\r\n- **Pop-ups:** people left. See `a.js`.\r\n- b\r\n- c\r\n- d\r\n\r\n## Next step\r\nAdd [codes](x.md).\r\n\r\nMore.\r\n\r\n## Later\r\n- not this\r\n');
+  const p = readProject(d); assert.deepEqual([p.next, p.avoid], ['Add codes.', ['Pop-ups: people left. See a.js.', 'b', 'c']]);
+  writeFileSync(join(d, 'docs/roxas/STATUS.md'), `## Next step\n${'long '.repeat(90)}`); assert.ok(readProject(d).next.length <= 130);
+});
+test('steps are told in everyday words, with the file name kept apart', () => {
+  for (const [f, words] of [['STATUS.md', 'the project notes'], ['03-methodology.md', 'the plan'], ['price.test.js', 'a test'], ['checkout.html', 'a screen'], ['total.js', 'the code'], ['README.md', 'a document'], ['Makefile', 'a file'], [undefined, 'a file']]) assert.equal(fileKind(f), words, f);
+  assert.equal(describe('Read', 'total.js'), 'Reading the code'); assert.equal(describe('Grep'), 'Searching the project'); assert.equal(describe('Bash', 'Run the tests'), 'Run the tests'); assert.equal(describe('Bash'), 'Running a command');
+  assert.equal(describe('Agent', 'Task 01', 'roxas:builder'), 'Asking the builder: Task 01'); assert.equal(describe('Agent', 'Look', 'Explore'), 'Asking a helper: Look'); assert.equal(describe('mcp__x__make_page'), 'Using make page');
+});
+test('the stage follows what is really happening, and stays put when a step does not say', () => {
+  assert.deepEqual(STAGES.map(s => s.key), ['understand', 'plan', 'build', 'check', 'remember']); for (const s of STAGES) assert.ok(PLACES[s.place] && s.about.length > 40, s.key);
+  for (const [args, stage] of [[['builder', 'Read', 'a.js'], 'build'], [['evaluator', 'Bash'], 'check'], [['orchestrator', 'Skill', 'roxas:plan'], 'plan'], [['orchestrator', 'Skill', 'other:plan'], ''], [['orchestrator', 'Edit', 'STATUS.md'], 'remember'],
+    [['orchestrator', 'Write', '03-methodology.md'], 'plan'], [['orchestrator', 'Edit', 'a.js'], 'build'], [['orchestrator', 'Bash', 'Run the tests'], 'check'], [['orchestrator', 'Bash', 'Show the latest entry'], ''], [['guest', 'Grep'], 'understand']]) assert.equal(stageOf(...args), stage, args.join(' '));
+  const w = newWorld(), ev = (e, x) => apply(w, { t: 1000, s: 's', e, ...x });
+  ev('PreToolUse', { tool: 'Edit', d: 'a.js' }); ev('PreToolUse', { tool: 'Bash', d: 'List files' }); assert.equal(current(w).stage, 'build');
+  ev('PreToolUse', { tool: 'Agent', child: 'roxas:evaluator', d: 'Review' }); ev('SubagentStart', { a: 'e', k: 'roxas:evaluator' }); assert.equal(current(w).doing, 'Asking the evaluator: Review');
+  ev('PreToolUse', { a: 'e', k: 'roxas:evaluator', tool: 'Read', d: 'a.js' }); const c = current(w); assert.deepEqual([c.doing, c.detail, c.last, c.stage], ['Evaluator: Reading the code', 'a.js', 'Asking the evaluator: Review', 'check']);
+  ev('SubagentStop', { a: 'e' }); ev('Stop'); assert.equal(current(w).stage, '', 'no stage while it is your turn');
+});
 test('names', () => {
   assert.equal(roleOf('roxas:evaluator'), 'evaluator'); assert.equal(roleOf('other:builder'), 'guest'); assert.equal(roleOf('roxas:orchestrator'), 'guest');
   assert.equal(modelName('claude-opus-5-6[1m]'), 'Opus 5.6'); assert.equal(modelName('claude-haiku-5-20260101'), 'Haiku 5'); assert.equal(modelName(undefined), '');
@@ -81,6 +102,7 @@ test('project progress comes from the shipped templates', t => {
   writeFileSync(join(d, 'docs/roxas/tasks/01-a.md'), readFileSync(join(root, 'templates/task.md')));
   const p = readProject(d);
   assert.equal(p.name, 'Pondo'); assert.deepEqual(p.chapters.map(c => c.done), [true, false, false, false, false]); assert.equal(p.tasks.todo, 1);
+  assert.deepEqual([p.next, p.avoid], ['', []], 'template hints are not shown as notes');
 });
 test('Roxas stands in the world before anyone works, and becomes the first chat', () => {
   const w = newWorld(), lead = w.agents.get('lead');
@@ -147,12 +169,12 @@ test('the playlist plays everything before it shuffles, and never repeats a piec
 });
 test('helpers look different from each other, and each keeps its own look', async () => {
   const three = pathToFileURL(join(root, 'world/vendor/three.module.js')).href, src = readFileSync(join(root, 'world/people.js'), 'utf8').replace("from 'three'", `from '${three}'`);
-  const { LOOKS, createHooded, createPerson, pickLook } = await import('data:text/javascript,' + encodeURIComponent(src));
+  const { LOOKS, createPerson, pickLook } = await import('data:text/javascript,' + encodeURIComponent(src));
   const ids = Array.from({ length: 200 }, (_, i) => `agent-${i}`), looks = ids.map(pickLook);
   assert.equal(new Set(looks.map(l => JSON.stringify(l))).size, 200); assert.deepEqual(pickLook('agent-7'), looks[7]);
   for (const k of Object.keys(LOOKS)) assert.equal(new Set(looks.map(l => l[k])).size, LOOKS[k].length, k);
   const roles = ['builder', 'researcher', 'writer', 'formatter', 'evaluator', 'scout', 'guest', 'orchestrator'];
-  ids.forEach((id, i) => { for (const make of [createHooded, createPerson]) { const p = make(id, roles[i % 8], 0xff8a4c); p.paint(1, 0); p.stride(1, true, false); assert.equal(p.arms.length, 2); } });
+  ids.forEach((id, i) => { const p = createPerson(id, roles[i % 8], 0xff8a4c); p.paint(1, 0); p.stride(1, true, false); assert.equal(p.arms.length, 2); });
 });
 test('the lead changes look between waiting and working', async () => {
   const three = pathToFileURL(join(root, 'world/vendor/three.module.js')).href, src = readFileSync(join(root, 'world/lead.js'), 'utf8').replace("from 'three'", `from '${three}'`);

@@ -1,20 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Roxas logo: a clock setting like the sun behind a floating island">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Roxas logo: a parol, the Filipino star lantern, glowing over a bay at sunset">
   <defs>
-    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4b2a5e"/><stop offset=".55" stop-color="#c25a63"/><stop offset="1" stop-color="#f3a25c"/></linearGradient>
-    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff1cf"/><stop offset="1" stop-color="#ffc56b"/></linearGradient>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f2657"/><stop offset=".45" stop-color="#d9576a"/><stop offset=".78" stop-color="#ffb35c"/></linearGradient>
+    <linearGradient id="star" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0b8"/><stop offset="1" stop-color="#ffb52e"/></linearGradient>
     <clipPath id="tile"><rect width="512" height="512" rx="112"/></clipPath>
   </defs>
   <g clip-path="url(#tile)">
     <rect width="512" height="512" fill="url(#sky)"/>
-    <circle cx="256" cy="226" r="164" fill="#ffd79a" opacity=".22"/>
-    <circle cx="256" cy="226" r="128" fill="url(#sun)"/>
-    <g stroke="#4b2a5e" stroke-linecap="round" fill="none">
-      <path d="M256 120v16M150 226h16M346 226h16" stroke-width="10"/>
-      <path d="M256 226V160" stroke-width="16"/><path d="M256 226l46 26" stroke-width="16"/>
-    </g>
-    <circle cx="256" cy="226" r="13" fill="#e0705a"/>
-    <path d="M84 318h344l-52 52-34 12-40 62-46 34-40-40-24-50-50-16z" fill="#3a2145"/>
-    <path d="M72 300h368q14 0 8 13l-10 17H74l-10-17q-6-13 8-13z" fill="#1f6f78"/>
-    <path d="M118 300v-30M394 300v-22" stroke="#3a2145" stroke-width="10"/><circle cx="118" cy="256" r="26" fill="#e8803a"/><circle cx="394" cy="266" r="20" fill="#e0705a"/>
+    <circle cx="256" cy="222" r="182" fill="#ffd79a" opacity=".22"/>
+    <path d="M0 384l74-46 70 46zM368 384l76-52 68 44v8z" fill="#8a4a68"/>
+    <rect y="384" width="512" height="128" fill="#1f5f70"/>
+    <path d="M176 412h160M206 440h100M150 468h212" stroke="#ffc56b" stroke-width="10" stroke-linecap="round" opacity=".85"/>
+    <path d="M168 330l-22 74 24-10 14 20 14-74zM344 330l22 74-24-10-14 20-14-74z" fill="#e0453c"/>
+    <circle cx="256" cy="222" r="142" fill="none" stroke="#fff4e0" stroke-width="13"/>
+    <path d="M256 84l32.500 93.300 98.700 2-78.700 59.700 28.600 94.600L256 277.200l-81.100 56.400 28.600-94.600-78.700-59.700 98.700-2z" fill="url(#star)" stroke="#e0453c" stroke-width="9" stroke-linejoin="round"/>
+    <path d="M256 222V84M256 222l131-43M256 222l81 112M256 222l-81 112M256 222l-131-43" stroke="#e8803a" stroke-width="5" opacity=".7"/>
   </g>
 </svg>

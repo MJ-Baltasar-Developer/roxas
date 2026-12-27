@@ -1,4 +1,4 @@
-// Silim, the lead: an original character with two street looks. Off duty he sits at the island's edge with a chili ice cream; on duty he gears up.
+// Silim, the lead: an original character with two looks. Off duty he sits by the bay with a cup of taho; on duty he puts on his salakot, a woven hat, and gears up.
 import * as THREE from 'three';
 
 const mat = (color, glow = 0) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, flatShading: true, emissive: glow ? color : 0, emissiveIntensity: glow });
@@ -7,8 +7,8 @@ const ball = (r, n = 2) => new THREE.IcosahedronGeometry(r, n), ring = (r, t) =>
 
 export function createLead() {
   const g = new THREE.Group(), casual = [], duty = [], lantern = [];
-  const skin = mat(0xf0c4a4), hair = mat(0xe0b05a), shaved = mat(0x6b4a34), tip = mat(0xe0705a), brow = mat(0x8a6238), ink = mat(0x2a2030), white = mat(0xf3e6d0);
-  const teal = mat(0x1f6f78), deep = mat(0x174e57), plum = mat(0x6a3c5c), slate = mat(0x4a4f63), orange = mat(0xe8803a), brass = mat(0xd9a441, 0.2), cream = mat(0xf0704a), cone = mat(0xc98d4e), glow = mat(0xffe29a, 1.6);
+  const skin = mat(0xc98f66), hair = mat(0x2b2226), brow = mat(0x3a2a26), straw = mat(0xd9b36a), ink = mat(0x2a2030), white = mat(0xf3e6d0);
+  const teal = mat(0x1f6f78), deep = mat(0x174e57), plum = mat(0x6a3c5c), slate = mat(0x4a4f63), orange = mat(0xe8803a), brass = mat(0xd9a441, 0.2), tofu = mat(0xfff6e2), syrup = mat(0xa8622c), pearl = mat(0x5a2f22), cup = mat(0xdfeef0), glow = mat(0xffe29a, 1.6);
   const put = (parent, geo, m, x = 0, y = 0, z = 0, set) => {
     const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; parent.add(o); set?.push(o); return o;
   };
@@ -48,34 +48,21 @@ export function createLead() {
     return p;
   });
   const treat = pivot(arms[1], 0.1, -0.6, 0.04); casual.push(treat);
-  put(treat, cyl(0.1, 0.02, 0.28, 8), cone, 0, 0.12); put(treat, ball(0.12, 1), cream, 0, 0.32); put(treat, ball(0.08, 1), cream, 0.02, 0.44);
+  put(treat, cyl(0.125, 0.09, 0.26, 10), cup, 0, 0.13); put(treat, cyl(0.115, 0.115, 0.05, 10), tofu, 0, 0.26); put(treat, cyl(0.085, 0.085, 0.02, 10), syrup, 0.01, 0.29); for (let i = 0; i < 4; i++) put(treat, ball(0.026, 0), pearl, Math.cos(i * 1.7) * 0.055, 0.305, Math.sin(i * 1.7) * 0.055);
   const lamp = pivot(arms[1], 0.1, -0.62, 0.06); lantern.push(lamp);
   put(lamp, ring(0.09, 0.02), brass, 0, -0.03); put(lamp, cyl(0.06, 0.13, 0.08, 6), brass, 0, -0.16); put(lamp, cyl(0.11, 0.11, 0.2, 6), glow, 0, -0.3); put(lamp, cyl(0.14, 0.14, 0.05, 6), brass, 0, -0.42);
 
-  // Head: swept-back spikes with coral tips over dark shaved sides. Goggles go on for work.
+  // Head: short dark hair, swept to one side. The salakot goes on for work.
   const head = pivot(g, 0, 1.76);
-  put(head, ball(0.33), skin); put(head, ball(0.335), shaved, 0, 0.05, -0.06);
+  put(head, ball(0.33), skin); put(head, ball(0.345), hair, 0, 0.07, -0.07);
   for (const s of [-1, 1]) {
     put(head, ball(0.045, 1), ink, s * 0.12, 0, 0.3).castShadow = false; put(head, ball(0.014, 0), white, s * 0.12 + 0.015, 0.02, 0.343).castShadow = false;
     put(head, box(0.13, 0.036, 0.03), brow, s * 0.125, 0.095, 0.305).rotation.z = s * 0.2; put(head, ball(0.06, 1), skin, s * 0.33, -0.02, 0.02);
   }
   put(head, box(0.09, 0.018, 0.02), brow, 0.01, -0.13, 0.3); put(head, box(0.05, 0.02, 0.03), white, 0.16, -0.06, 0.29).rotation.z = 0.5; // a small plaster on one cheek
-  const up = new THREE.Vector3(0, 1, 0);
-  const spike = (x, y, z, dx, dy, dz, r, h) => {
-    const d = new THREE.Vector3(dx, dy, dz).normalize();
-    for (const [m, rad, len, at] of [[hair, r, h, h / 2], [tip, r * 0.27, h * 0.24, h * 0.885]]) { const o = put(head, new THREE.ConeGeometry(rad, len, 6), m, x + d.x * at, y + d.y * at, z + d.z * at); o.quaternion.setFromUnitVectors(up, d); }
-  };
-  const top = put(head, ball(0.3), hair, 0, 0.13, -0.03); top.scale.set(0.98, 0.95, 1.02);
-  for (const [x, y, z, dx, dy, dz, r, h] of [
-    // front, leaning back from the forehead
-    [-0.19, 0.19, 0.12, -0.35, 0.75, -0.5, 0.13, 0.3], [-0.07, 0.24, 0.16, -0.1, 0.8, -0.55, 0.15, 0.4], [0.08, 0.23, 0.16, 0.25, 0.8, -0.45, 0.14, 0.33], [0.2, 0.17, 0.11, 0.55, 0.65, -0.5, 0.12, 0.27],
-    // crown
-    [-0.2, 0.22, -0.04, -0.55, 0.55, -0.8, 0.15, 0.36], [-0.03, 0.29, 0, -0.1, 0.65, -0.8, 0.17, 0.46], [0.14, 0.25, -0.02, 0.3, 0.6, -0.8, 0.16, 0.38], [0.24, 0.13, -0.05, 0.75, 0.25, -0.75, 0.12, 0.28],
-    // back
-    [-0.14, 0.17, -0.18, -0.35, 0.2, -1, 0.15, 0.36], [0.04, 0.2, -0.2, 0.05, 0.3, -1, 0.17, 0.42], [0.18, 0.12, -0.17, 0.45, 0.05, -1, 0.14, 0.32], [-0.05, 0.04, -0.23, -0.1, -0.25, -1, 0.14, 0.28],
-  ]) spike(x, y, z, dx, dy, dz, r, h);
-  put(head, cyl(0.345, 0.345, 0.05, 18), ink, 0, 0.17, -0.01, duty);
-  for (const s of [-1, 1]) { put(head, cyl(0.085, 0.095, 0.08, 12), brass, s * 0.1, 0.19, 0.32, duty).rotation.x = Math.PI / 2; put(head, cyl(0.065, 0.065, 0.02, 12), glow, s * 0.1, 0.19, 0.365, duty).rotation.x = Math.PI / 2; }
+  for (const [x, y, z, r, sx] of [[-0.17, 0.24, 0.19, 0.12, 1.2], [0.01, 0.28, 0.2, 0.13, 1.3], [0.18, 0.23, 0.17, 0.11, 1.1], [-0.05, 0.36, 0, 0.17, 1.5], [0.12, 0.33, -0.12, 0.16, 1.2]]) { const o = put(head, ball(r, 1), hair, x, y, z); o.scale.set(sx, 0.75, 1); o.rotation.z = -0.25; }
+  const hat = pivot(head, 0, 0.27, -0.02); hat.rotation.x = -0.12; duty.push(hat);
+  put(hat, new THREE.ConeGeometry(0.68, 0.42, 16), straw, 0, 0.2); put(hat, cyl(0.4, 0.5, 0.08, 16), orange, 0, 0.14); put(hat, ball(0.07, 1), brass, 0, 0.42);
 
   // For the night: a small blanket, and the lantern turned low beside him.
   const night = [], ember = mat(0xffb55c, 0.5), eyes = head.children.filter(o => o.material === ink && o.geometry.type === 'IcosahedronGeometry');
@@ -110,7 +97,7 @@ export function createLead() {
       cover.scale.set(0.95 + breath * 0.02, 1.15, 0.8 + breath * 0.03); ember.emissiveIntensity = 0.5 + breath * 0.12;
       return;
     }
-    // Resting: one hand on the ground, the other brings the ice cream up now and then, while he looks out and thinks.
+    // Resting: one hand on the ground, the other brings the taho up now and then, while he looks out and thinks.
     const bite = quiet * Math.max(0, Math.sin(t * 0.45)) ** 3;
     arms[0].rotation.x = 0.35; arms[1].rotation.x = -1 - bite * 0.75; arms[1].rotation.z = -0.15 - bite * 0.55; treat.rotation.x = -arms[1].rotation.x;
   }

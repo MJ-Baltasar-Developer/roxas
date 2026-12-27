@@ -1,24 +1,22 @@
-// Gives everyone an original look of their own, chosen from their id: hooded figures for Roxas's helpers, people for visitors. The same agent keeps its look; a new one looks different.
+// Gives everyone an original look of their own, chosen from their id. Roxas's helpers wear woven hats with a band in their role's colour; visitors do not. The same agent keeps its look; a new one looks different.
 import * as THREE from 'three';
 
 const GRAY = new THREE.Color(0x77727f);
 const SKIN = [0xf3cdb0, 0xe3b08c, 0xc98f66, 0xa9714b, 0x7f5237, 0x5b3a29], HAIR = [0x2a2024, 0x4a2f27, 0x7a4a2c, 0xa8693a, 0xd9b070, 0x9aa0a8, 0xb5523c, 0x3f6f78, 0x8a5a8c];
 const CLOTH = [0x3f4a63, 0x6b4030, 0x4d6650, 0x7a4668, 0xc9a24a, 0xe8d8bd, 0x2f5f66, 0xa84e44, 0x55505c], DARK = [0x34303f, 0x4a4f63, 0x5a4636, 0x3b4b45, 0x6a5f55];
-const EYES = [0xfff2c4, 0xc4f0ff, 0xd4ffc4, 0xffd0e0, 0xffc890];
 const box = (w, h, d) => new THREE.BoxGeometry(w, h, d), cyl = (a, b, h, n = 10) => new THREE.CylinderGeometry(a, b, h, n), ball = (r, n = 1) => new THREE.IcosahedronGeometry(r, n), cone = (r, h, n = 8) => new THREE.ConeGeometry(r, h, n), ring = (r, t) => new THREE.TorusGeometry(r, t, 5, 16);
 
 export const LOOKS = {
   hair: ['crop', 'bun', 'long', 'curls', 'ponytail', 'bob', 'scarf', 'bald', 'braids', 'quiff'],
   top: ['sweater', 'coat', 'hoodie', 'poncho', 'vest', 'dungarees'], legs: ['trousers', 'skirt', 'shorts'], extra: ['none', 'glasses', 'beard', 'neckerchief', 'bag', 'earrings'],
-  hood: ['short', 'tall', 'drooping', 'round', 'eared'], mark: ['hem', 'stripes', 'patches', 'sash', 'stars'], mantle: ['none', 'cape', 'collar', 'scarf'],
+  hat: ['salakot', 'wide', 'domed', 'buri'],
 };
 /** The choices behind a look, without drawing it. */
 export function pickLook(id) {
   let h = 2166136261; for (const c of String(id)) h = Math.imul(h ^ c.codePointAt(0), 16777619);
   const rand = () => { h = (h + 0x6d2b79f5) | 0; let t = Math.imul(h ^ (h >>> 15), 1 | h); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const pick = l => l[Math.floor(rand() * l.length)];
-  return { hair: pick(LOOKS.hair), top: pick(LOOKS.top), legs: pick(LOOKS.legs), extra: pick(LOOKS.extra), skin: pick(SKIN), hairColor: pick(HAIR), accent: pick(CLOTH), dark: pick(DARK), shoe: pick(CLOTH), tall: 0.9 + rand() * 0.24, wide: 0.92 + rand() * 0.2,
-    hood: pick(LOOKS.hood), mark: pick(LOOKS.mark), mantle: pick(LOOKS.mantle), eyes: pick(EYES) };
+  return { hair: pick(LOOKS.hair), top: pick(LOOKS.top), legs: pick(LOOKS.legs), extra: pick(LOOKS.extra), skin: pick(SKIN), hairColor: pick(HAIR), accent: pick(CLOTH), dark: pick(DARK), shoe: pick(CLOTH), tall: 0.9 + rand() * 0.24, wide: 0.92 + rand() * 0.2, hat: pick(LOOKS.hat) };
 }
 
 /** One tool for each kind of work, so a role is clear whatever its owner looks like. */
@@ -87,55 +85,20 @@ export function createPerson(id, role, color) {
     earrings() { for (const s of [-1, 1]) put(head, ball(0.035), metal, s * 0.33, -0.12, 0.03); },
   })[look.extra]();
 
+  if (!['guest', 'orchestrator'].includes(role)) {
+    const straw = mat(0xd9b36a), hat = pivot(head, 0, 0.17, -0.02); hat.rotation.x = -0.08;
+    ({
+      salakot() { put(hat, cone(0.58, 0.42, 14), straw, 0, 0.21); put(hat, cyl(0.31, 0.4, 0.09, 14), main, 0, 0.17); },
+      wide() { put(hat, cone(0.72, 0.34, 14), straw, 0, 0.17); put(hat, cyl(0.42, 0.53, 0.07, 14), main, 0, 0.12); put(hat, ball(0.06), metal, 0, 0.36); },
+      domed() { const d = put(hat, new THREE.SphereGeometry(0.56, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2), straw); d.scale.y = 0.72; put(hat, cyl(0.53, 0.575, 0.08, 14), main, 0, 0.05); put(hat, cone(0.06, 0.16, 6), metal, 0, 0.46); },
+      buri() { put(hat, cyl(0.62, 0.64, 0.05, 16), straw, 0, 0.03); put(hat, cyl(0.29, 0.36, 0.28, 14), straw, 0, 0.18); put(hat, cyl(0.365, 0.38, 0.09, 14), main, 0, 0.1); },
+    })[look.hat]();
+  }
   giveTool(role, { put, pivot, arm: arms[1], body, main, dark, metal, pale, ink, accent, back: -0.3 });
 
   return {
     g, arms, look,
     paint(own, pulse) { for (const [m, c, lit] of mats) { m.color.lerpColors(GRAY, c, own); if (lit) { m.emissive.copy(c); m.emissiveIntensity = own * 0.12 + pulse * 0.35; } } },
     stride(t, moving, calm) { legs.forEach((p, i) => { p.rotation.x = moving && !calm ? Math.sin(t * 9 + i * Math.PI) * 0.6 : 0; }); },
-  };
-}
-
-export function createHooded(id, role, color) {
-  const look = pickLook(id), g = new THREE.Group(), body = new THREE.Group(), mats = [];
-  g.add(body); body.scale.set(look.wide, look.tall, look.wide);
-  const mat = (c, own = false) => { const m = new THREE.MeshStandardMaterial({ color: GRAY, roughness: 0.85, flatShading: true }); mats.push([m, new THREE.Color(c), own]); return m; };
-  const main = mat(color, true), accent = mat(look.accent), dark = mat(look.dark), ink = mat(0x2a2030), metal = mat(0xd9a441), pale = mat(0xf3e6d0);
-  const face = new THREE.MeshStandardMaterial({ color: 0x3c3346, roughness: 0.9, flatShading: true }), eye = new THREE.MeshBasicMaterial({ color: look.eyes });
-  const put = (parent, geo, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; parent.add(o); return o; };
-  const pivot = (parent, x, y, z = 0) => { const p = new THREE.Group(); p.position.set(x, y, z); parent.add(p); return p; };
-  const at = y => 0.62 * (1 - y / 1.55); // how wide the robe is at a height
-  const band = (y, h, m) => put(body, cyl(at(y + h) + 0.015, at(y) + 0.015, h, 9), m, 0, y + h / 2);
-
-  put(body, cone(0.62, 1.55, 9), main, 0, 0.78);
-  put(body, ball(0.4), main, 0, 1.62); put(body, ball(0.29), face, 0, 1.6, 0.17);
-  for (const x of [-0.1, 0.1]) put(body, ball(0.045, 0), eye, x, 1.64, 0.44).castShadow = false;
-  ({
-    short() { put(body, cone(0.34, 0.5), main, 0, 2.02, -0.08).rotation.x = -0.35; },
-    tall() { put(body, cone(0.34, 0.85), main, 0, 2.18, -0.12).rotation.x = -0.2; },
-    drooping() { put(body, cone(0.35, 0.5), main, 0, 1.96, -0.14).rotation.x = -0.8; put(body, cone(0.15, 0.42), main, 0, 1.96, -0.45).rotation.x = -2.2; put(body, ball(0.08), accent, 0, 1.8, -0.6); },
-    round() { put(body, ball(0.3), main, 0, 1.8, -0.1); put(body, ball(0.09), accent, 0, 2.12, -0.12); },
-    eared() { for (const s of [-1, 1]) put(body, cone(0.15, 0.4, 6), main, s * 0.24, 2.02, -0.04).rotation.z = -s * 0.35; },
-  })[look.hood]();
-  ({
-    hem() { band(0.03, 0.16, accent); },
-    stripes() { for (const y of [0.1, 0.34, 0.58]) band(y, 0.09, accent); },
-    patches() { for (const [a, y, r] of [[0.5, 0.35, 0.3], [-0.7, 0.6, 0.2], [2.4, 0.45, 0.4], [-2.2, 0.3, 0.1]]) { const o = put(body, box(0.2, 0.2, 0.05), accent, Math.sin(a) * at(y), y, Math.cos(a) * at(y)); o.rotation.set(-0.38, a, r, 'YXZ'); } },
-    sash() { band(0.66, 0.12, accent); put(body, box(0.1, 0.42, 0.04), accent, 0.16, 0.5, at(0.5) + 0.02).rotation.x = -0.38; },
-    stars() { for (let i = 0; i < 9; i++) { const a = i * 2.4, y = 0.16 + i * 0.075; put(body, new THREE.OctahedronGeometry(0.05), pale, Math.sin(a) * (at(y) + 0.01), y, Math.cos(a) * (at(y) + 0.01)); } },
-  })[look.mark]();
-  ({
-    none() {},
-    cape() { const o = put(body, new THREE.CylinderGeometry(0.3, 0.62, 0.95, 9, 1, false, Math.PI * 0.62, Math.PI * 0.76), dark, 0, 0.88, -0.08); o.rotation.x = 0.06; put(body, ball(0.06), metal, 0, 1.2, 0.27); },
-    collar() { put(body, cone(0.5, 0.34, 9), dark, 0, 1.16); put(body, ball(0.055), metal, 0, 1.12, 0.34); },
-    scarf() { put(body, ring(0.27, 0.085), accent, 0, 1.27, 0.03).rotation.x = Math.PI / 2; put(body, box(0.15, 0.42, 0.06), accent, -0.14, 1.04, 0.35).rotation.x = -0.25; },
-  })[look.mantle]();
-  const arms = [-1, 1].map(s => { const p = pivot(body, s * 0.36, 1.2, 0.05); put(p, cyl(0.09, 0.14, 0.65, 6), main, s * 0.05, -0.28, 0.05); return p; });
-  giveTool(role, { put, pivot, arm: arms[1], body, main, dark, metal, pale, ink, accent, back: -0.44 });
-
-  return {
-    g, arms, look,
-    paint(own, pulse) { for (const [m, c, lit] of mats) { m.color.lerpColors(GRAY, c, own); if (lit) { m.emissive.copy(c); m.emissiveIntensity = own * 0.15 + pulse * 0.35; } } },
-    stride() {}, // the robe hides the feet
   };
 }

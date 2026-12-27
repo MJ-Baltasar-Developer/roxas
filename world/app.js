@@ -1,28 +1,31 @@
 import * as THREE from 'three';
 import { OrbitControls } from '/OrbitControls.js';
-import { PLACES, ROLES, apply, asleep, current, newWorld, prune, whoIs, whoIsAt } from '/state.js';
+import { PLACES, ROLES, STAGES, apply, asleep, current, newWorld, prune, whoIs, whoIsAt } from '/state.js';
 import { demoProject, playDemo } from '/demo.js';
 import { createLife } from '/life.js';
+import { G, PROPS, add, buildLighthouse, mat, materials, palm, parol } from '/island.js';
 import { createLead } from '/lead.js';
-import { createHooded, createPerson } from '/people.js';
+import { createPerson } from '/people.js';
 import { createMusic } from '/music.js';
 
 const $ = id => document.getElementById(id);
 const demo = new URLSearchParams(location.search).has('demo');
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const station = role => (role === 'scout' ? 'guest' : role); // scouts share the camp with guests
+const text = (tag, cls, s) => { const e = document.createElement(tag); if (cls) e.className = cls; e.textContent = s; return e; };
 const css = c => '#' + c.toString(16).padStart(6, '0');
 let world = newWorld();
-let project = { name: 'Roxas world', chapters: [], tasks: { todo: 0, doing: 0, done: 0 }, phase: '', task: '' };
+const blank = name => ({ name, chapters: [], tasks: { todo: 0, doing: 0, done: 0 }, phase: '', task: '', next: '', avoid: [] });
+let project = blank('Roxas world');
 
 // ---------- Scene ----------
 let renderer;
 try { renderer = new THREE.WebGLRenderer({ antialias: true }); }
 catch { fail('This browser could not start 3D graphics. The activity list still works.'); }
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0xc9707a, 60, 150);
+scene.fog = new THREE.Fog(0xe08a68, 75, 210);
 const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 400);
-camera.position.set(0, 25, 47); // far enough back to see the lead resting at the front rim
+camera.position.set(0, 18, 50); // low enough to see the sunset, and far enough back to see the lead resting at the front rim
 let dirty = true, wasAsleep = false;
 let controls, touched = -1e9, flight = null, focus = null;
 if (renderer) {
@@ -30,7 +33,7 @@ if (renderer) {
   renderer.shadowMap.enabled = true;
   $('view').append(renderer.domElement);
   controls = new OrbitControls(camera, renderer.domElement);
-  controls.target.set(0, 0, 0);
+  controls.target.set(0, 4, 0);
   controls.enableDamping = true; controls.enablePan = false;
   controls.minDistance = 5; controls.maxDistance = 75; controls.maxPolarAngle = 1.45;
   controls.autoRotateSpeed = 0.75; // one turn in about 80 seconds
@@ -39,18 +42,6 @@ if (renderer) {
 }
 function fail(msg) { $('error').textContent = msg; $('error').hidden = false; }
 
-const mat = (color, glow = 0) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, flatShading: true, emissive: glow ? color : 0, emissiveIntensity: glow });
-const G = {
-  box: (w, h, d) => new THREE.BoxGeometry(w, h, d), cyl: (a, b, h, n = 8) => new THREE.CylinderGeometry(a, b, h, n),
-  cone: (r, h, n = 8) => new THREE.ConeGeometry(r, h, n), ball: (r, n = 1) => new THREE.IcosahedronGeometry(r, n),
-};
-function add(parent, geo, material, x = 0, y = 0, z = 0, ry = 0) {
-  const m = new THREE.Mesh(geo, material);
-  m.position.set(x, y, z); m.rotation.y = ry; m.castShadow = m.receiveShadow = true;
-  parent.add(m);
-  return m;
-}
-
 // ---------- Labels ----------
 const labels = new Set(), v = new THREE.Vector3();
 function label(cls) {
@@ -58,7 +49,7 @@ function label(cls) {
   const l = { el, pos: new THREE.Vector3() }; labels.add(l); $('labels').append(el);
   return l;
 }
-function sign(key, pos) { const l = label('place'); l.el.textContent = PLACES[key].name; l.pos.copy(pos); l.el.addEventListener('click', () => visit(key)); }
+function sign(key, pos) { const l = label('place'); l.el.textContent = PLACES[key].name; if (PLACES[key].local) l.el.append(text('span', 'local', PLACES[key].local)); l.pos.copy(pos); l.el.addEventListener('click', () => { tour = -1; visit(key); }); }
 function placeLabels() {
   const taken = [];
   for (const l of labels) {
@@ -83,13 +74,15 @@ function placeLabels() {
   }
 }
 
-// Dusk sky
-const sky = new THREE.Mesh(new THREE.SphereGeometry(200, 32, 16), new THREE.ShaderMaterial({
-  side: THREE.BackSide, depthWrite: false,
+// Sunset over the bay, with the sun low behind the island
+const sunDir = new THREE.Vector3(-0.3, 0.075, -1).normalize();
+const sky = new THREE.Mesh(new THREE.SphereGeometry(200, 48, 32), new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, uniforms: { sun: { value: sunDir } },
   vertexShader: 'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-  fragmentShader: `varying vec3 p; void main(){ float h = normalize(p).y;
-    vec3 c = mix(vec3(.97,.62,.36), vec3(.78,.36,.44), smoothstep(-.12,.14,h));
-    c = mix(c, vec3(.2,.12,.32), smoothstep(.1,.62,h)); c = mix(vec3(.3,.15,.33), c, smoothstep(-.6,-.05,h)); gl_FragColor = vec4(c,1.); }`,
+  fragmentShader: `varying vec3 p; uniform vec3 sun; void main(){ vec3 n = normalize(p); float h = n.y, s = dot(n, sun);
+    vec3 c = mix(vec3(.99,.70,.38), vec3(.90,.44,.40), smoothstep(0.,.17,h));
+    c = mix(c, vec3(.46,.25,.46), smoothstep(.13,.42,h)); c = mix(c, vec3(.17,.12,.32), smoothstep(.38,.8,h));
+    c += vec3(.5,.3,.1) * pow(max(s, 0.), 24.) * .55; c = mix(c, vec3(1.,.93,.70), smoothstep(.9962,.9968,s)); gl_FragColor = vec4(c,1.); }`,
 }));
 scene.add(sky, new THREE.HemisphereLight(0xffc9a0, 0x4a2f5c, 1.5));
 const sun = new THREE.DirectionalLight(0xffb070, 2.6);
@@ -103,28 +96,17 @@ const stars = new THREE.BufferGeometry().setAttribute('position', new THREE.Floa
 }).flat(), 3));
 scene.add(new THREE.Points(stars, new THREE.PointsMaterial({ color: 0xffeedd, size: 0.9, fog: false })));
 
-// Floating island
-const stone = mat(0xb98a74), dark = mat(0x5a3d55), wood = mat(0x7d4f3d), roof = mat(0x8c3f4a), pale = mat(0xe8c9a4), grass = mat(0x8a8a55);
-add(scene, G.cyl(24, 22, 2, 40), grass, 0, -1, 0);
-const rock = add(scene, G.cone(21.5, 24, 14), dark, 0, -14, 0); rock.rotation.x = Math.PI;
+// The island: grass, a stone seawall, and a strip of sand
+const { stone, wood } = materials;
+add(scene, G.cyl(24, 24, 2, 48), mat(0x83944f), 0, -1, 0); add(scene, G.cyl(24.25, 24.4, 1.5, 48), stone, 0, -0.95, 0); add(scene, G.cyl(25.2, 27.5, 0.7, 48), mat(0xe3c08c), 0, -1.3, 0);
 add(scene, G.cyl(7.5, 7.5, 0.3, 32), stone, 0, 0.05, 0);
 
-// Clock tower and one lamp for each chapter
-const tower = new THREE.Group(); scene.add(tower);
-add(tower, G.box(3.4, 1, 3.4), stone, 0, 0.6); add(tower, G.box(2.4, 8, 2.4), pale, 0, 5); add(tower, G.box(3, 2.8, 3), stone, 0, 10); add(tower, G.cone(2.5, 3.2, 4), roof, 0, 13, 0, Math.PI / 4);
-const hands = [];
-for (let i = 0; i < 4; i++) {
-  const face = new THREE.Group(); face.rotation.y = i * Math.PI / 2; tower.add(face);
-  const dial = add(face, G.cyl(1.05, 1.05, 0.1, 28), mat(0xffe7bd, 0.6), 0, 10, 1.53); dial.rotation.x = Math.PI / 2;
-  for (const [len, w] of [[0.55, 0.13], [0.85, 0.08]]) {
-    const pivot = new THREE.Group(); pivot.position.set(0, 10, 1.62); face.add(pivot);
-    add(pivot, G.box(w, len, 0.05), dark, 0, len / 2); hands.push([pivot, w > 0.1]);
-  }
-}
+// The lighthouse, and one star lantern for each chapter
+const { beam } = buildLighthouse(scene);
 const lamps = Array.from({ length: 5 }, (_, i) => {
   const a = (i - 2) * 0.42 + Math.PI / 2, x = Math.cos(a) * 6.6, z = Math.sin(a) * 6.6;
-  add(scene, G.cyl(0.12, 0.2, 1.7, 6), dark, x, 1, z);
-  return add(scene, G.ball(0.42, 0), mat(0x6d5a78), x, 2.25, z);
+  add(scene, G.cyl(0.07, 0.11, 1.9, 6), materials.bamboo, x, 1, z);
+  return parol(scene, 0.42, mat(0x6d5a78), x, 2.6, z, Math.PI / 2 - a);
 });
 
 // Places for each role. Each has an invisible shape to click, and a view to fly to.
@@ -140,19 +122,12 @@ order.forEach((role, i) => {
   const glow = mat(ROLES[role].color, 0.9), tint = mat(ROLES[role].color);
   add(g, G.cyl(3.8, 3.8, 0.2, 24), stone, 0, 0.03);
   const path = add(scene, G.box(1.5, 0.12, 6.5), stone, Math.cos(a) * 10.3, 0.02, Math.sin(a) * 10.3, -a - Math.PI / 2); path.castShadow = false;
-  ({
-    researcher() { for (const x of [-1.7, 0, 1.7]) { add(g, G.box(1.5, 3, 0.7), wood, x, 1.6, -2.3); for (let r = 0; r < 3; r++) for (let b = 0; b < 4; b++) add(g, G.box(0.22, 0.6, 0.4), [tint, pale, roof][(r + b) % 3], x - 0.48 + b * 0.32, 0.8 + r * 0.9, -1.93); } },
-    builder() { add(g, G.box(2.6, 2.4, 1.8), dark, -0.8, 1.3, -2.1); add(g, G.box(1.3, 0.9, 0.2), glow, -0.8, 0.9, -1.15); add(g, G.cyl(0.4, 0.5, 2.4), dark, -0.8, 3.6, -2.3); add(g, G.cyl(0.35, 0.5, 0.7), wood, 1.7, 0.5, -1); add(g, G.box(1.3, 0.4, 0.6), dark, 1.7, 1.05, -1); },
-    writer() { add(g, G.box(2.8, 0.2, 1.3), wood, 0, 1.3, -1.9); for (const x of [-1.2, 1.2]) add(g, G.box(0.2, 1.2, 1), wood, x, 0.7, -1.9); const p = add(g, G.box(0.9, 0.04, 0.7), pale, -0.3, 1.43, -1.8); p.rotation.y = 0.2; add(g, G.ball(0.24), glow, 1, 1.7, -2); add(g, G.box(3.4, 2.6, 0.2), tint, 0, 1.5, -2.9); },
-    formatter() { for (const x of [-1, 1]) add(g, G.box(0.3, 3, 0.5), wood, x, 1.6, -2); add(g, G.box(2.6, 0.4, 0.8), wood, 0, 3, -2); add(g, G.cyl(0.14, 0.14, 1.2), dark, 0, 2.4, -2); add(g, G.box(1.5, 0.25, 1), dark, 0, 1.75, -2); add(g, G.box(1.7, 0.7, 1.3), tint, 0, 0.5, -2); add(g, G.box(1, 0.06, 0.8), glow, 0, 0.9, -2); },
-    evaluator() { add(g, G.cyl(0.9, 1.3, 5, 8), pale, 0, 2.6, -2.2); add(g, G.cyl(1.4, 1.1, 0.5, 8), stone, 0, 5.2, -2.2); add(g, G.ball(0.75), glow, 0, 6.2, -2.2); add(g, G.cone(1.3, 1.2, 8), roof, 0, 7.5, -2.2); },
-    guest() { add(g, G.cone(1.9, 2.8, 4), tint, -1, 1.5, -2, 0.7); for (let k = 0; k < 4; k++) add(g, G.cyl(0.1, 0.1, 1, 5), wood, 1.5, 0.25, -1, k * 0.8).rotation.z = 1.4; add(g, G.cone(0.32, 0.8, 6), mat(0xffa040, 1), 1.5, 0.65, -1); },
-  })[role]();
+  PROPS[role](g, tint, glow);
   places[role] = { group: g, angle: a };
-  sign(role, g.position.clone().setY(role === 'evaluator' ? 9 : 5));
+  sign(role, g.position.clone().setY(role === 'evaluator' ? 9.2 : 5.9));
   spot(role, g.position.x, g.position.z, 3.8, role === 'evaluator' ? 8 : 5, g.localToWorld(new THREE.Vector3(0, 5.2, 10.5)), g.localToWorld(new THREE.Vector3(0, 1.7, -0.6)));
 });
-sign('orchestrator', new THREE.Vector3(0, 15.6, 0));
+sign('orchestrator', new THREE.Vector3(0, 16, 0));
 spot('orchestrator', 0, 0, 5, 14, new THREE.Vector3(3, 7.5, 18), new THREE.Vector3(0, 3.6, 0));
 { const p = rest(0), out = p.clone().setY(0).normalize(); spot('rest', p.x, p.z, 1.8, 3, out.clone().multiplyScalar(34).setY(5.5), out.clone().multiplyScalar(22.5).setY(0.8)); }
 const trees = [];
@@ -160,10 +135,10 @@ for (let i = 0; i < 22; i++) {
   const a = (i + 0.5) / 22 * 6.283, near = order.some((_, k) => Math.abs(((a - k / 6 * 6.283 + 9.425) % 6.283) - Math.PI) < 0.24);
   if (near) continue;
   const r = 19 + (i * 7 % 5) * 0.7, x = Math.cos(a) * r, z = Math.sin(a) * r, s = 0.8 + (i * 5 % 4) * 0.15;
-  add(scene, G.cyl(0.15 * s, 0.22 * s, 1.2 * s, 5), wood, x, 0.5 * s, z); trees.push(add(scene, G.ball(1.05 * s, 0), mat(i % 3 ? 0xc96a4a : 0xe09a52), x, 1.9 * s, z));
+  trees.push(palm(scene, x, z, s, -a + (i % 3 - 1) * 0.6, i));
 }
 
-const life = createLife({ scene, places, trees, calm });
+const life = createLife({ scene, places, trees, calm, sunDir });
 
 // ---------- Characters: gray at first, gaining their own colour as they work ----------
 const bodies = new Map();
@@ -182,7 +157,7 @@ function home(role, slot) {
 /** Where the lead rests: the rim of the island, facing out to the sunset. */
 function rest(slot) { const a = 1.75 + (slot % 2 ? -1 : 1) * Math.ceil(slot / 2) * 0.1; return new THREE.Vector3(Math.cos(a) * 23.3, 0.2, Math.sin(a) * 23.3); }
 function makeBody(a) {
-  return place(a, a.id === 'lead' ? createLead() : (['guest', 'orchestrator'].includes(a.role) ? createPerson : createHooded)(a.id, a.role, ROLES[a.role].color));
+  return place(a, a.id === 'lead' ? createLead() : createPerson(a.id, a.role, ROLES[a.role].color));
 }
 function place(a, look) {
   const { g } = look, slot = freeSlot(a.role), target = look.wear && a.state !== 'working' ? rest(slot) : home(a.role, slot);
@@ -207,6 +182,7 @@ function spark(from, color, to) {
 }
 const head = b => b.g.position.clone().add(new THREE.Vector3(0, 2.2, 0));
 
+let lit = ''; // whoever took the last step, for the lighthouse to point at
 function react(fx, live) {
   if (!fx) return;
   if (fx.kind === 'close') { for (const id of fx.ids) if (bodies.has(id)) { const b = bodies.get(id); b.leaving = true; b.target = new THREE.Vector3(b.slot % 2 ? -3 : 3, 0.2, 4.6); } return; }
@@ -216,7 +192,7 @@ function react(fx, live) {
   if (b.leaving && !a.end) { b.leaving = false; b.target = home(b.role, b.slot); }
   if (!live) { b.g.position.copy(b.target); return; }
   if (fx.kind === 'arrive') { b.leaving = false; b.target = home(b.role, b.slot); }
-  if (fx.kind === 'tool') { b.pulse = 1; spark(head(b), TOOL[fx.tool]); }
+  if (fx.kind === 'tool') { b.pulse = 1; lit = fx.id; spark(head(b), TOOL[fx.tool]); }
   if (fx.kind === 'fail') { b.shake = 1; spark(head(b), 0xff4d5e); }
   if (fx.kind === 'finish') { b.leaving = true; b.target = new THREE.Vector3(b.slot % 2 ? -3 : 3, 0.2, 4.6); spark(head(b), ROLES[b.role].color, new THREE.Vector3(0, 10, 0)); }
 }
@@ -255,22 +231,38 @@ showSound();
 
 // ---------- Side panel ----------
 function item(parent, build) { const li = document.createElement('li'); build(li); parent.append(li); }
-const text = (tag, cls, s) => { const e = document.createElement(tag); if (cls) e.className = cls; e.textContent = s; return e; };
 // ---------- Visiting a place ----------
-const OVERVIEW = { from: camera.position.clone(), look: new THREE.Vector3() };
+const OVERVIEW = { from: camera.position.clone(), look: new THREE.Vector3(0, 4, 0) };
 function flyTo({ from, look }) {
   if (!renderer) return;
   const turn = p => Math.atan2(p.x, p.z), a = turn(camera.position), b = turn(from);
   flight = { t: 0, a, by: Math.atan2(Math.sin(b - a), Math.cos(b - a)), r: Math.hypot(camera.position.x, camera.position.z), r2: Math.hypot(from.x, from.z), y: camera.position.y, y2: from.y, look: controls.target.clone(), look2: look };
   if (calm) flight.t = 1; // reduced motion: go there at once
 }
+// ---------- The tour: what each stage is for, one place at a time ----------
+let tour = -1;
+function showTour(i) {
+  const was = tour; tour = i >= 0 && i < STAGES.length ? i : -1;
+  if (tour >= 0) visit(STAGES[tour].place); else if (was >= 0) visit(null);
+  dirty = true;
+}
+$('tour-open').addEventListener('click', () => { showTour(0); tourCard(); $('tour-next').focus(); });
+$('tour-back').addEventListener('click', () => showTour(tour - 1));
+$('tour-next').addEventListener('click', () => { showTour(tour + 1); if (tour < 0) $('tour-open').focus(); });
+$('tour-close').addEventListener('click', () => { showTour(-1); $('tour-open').focus(); });
+function tourCard() {
+  $('tour').hidden = tour < 0; if (tour < 0) return;
+  const s = STAGES[tour];
+  $('tour-count').textContent = `How Roxas works, ${tour + 1} of ${STAGES.length}`; $('tour-name').textContent = s.name; $('tour-about').textContent = s.about;
+  $('tour-back').disabled = tour === 0; $('tour-next').textContent = tour === STAGES.length - 1 ? 'Finish' : 'Next';
+}
 function visit(key) {
-  if (key === focus) key = null;
+  if (key === focus && tour < 0) key = null;
   focus = key; touched = -1e9; flyTo(key ? spots[key] : OVERVIEW); dirty = true;
 }
 $('back').addEventListener('click', () => { if (focus) visit(null); });
-addEventListener('keydown', e => { if (e.key === 'Escape' && focus) visit(null); });
-for (const key of Object.keys(PLACES)) item($('places'), li => { const b = text('button', '', PLACES[key].name); b.type = 'button'; b.dataset.key = key; b.addEventListener('click', () => visit(key)); li.append(b); });
+addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (tour >= 0) showTour(-1); else if (focus) visit(null); });
+for (const key of Object.keys(PLACES)) item($('places'), li => { const b = text('button', '', PLACES[key].name); b.type = 'button'; b.dataset.key = key; b.addEventListener('click', () => { tour = -1; visit(key); }); li.append(b); });
 let drifting = saved('roxas-camera', calm ? 'off' : 'on') === 'on';
 const showCamera = () => { $('camera').textContent = drifting ? 'Camera moving' : 'Camera still'; $('camera').setAttribute('aria-pressed', String(drifting)); };
 $('camera').addEventListener('click', () => { drifting = !drifting; touched = -1e9; keep('roxas-camera', drifting ? 'on' : 'off'); showCamera(); });
@@ -279,7 +271,7 @@ if (renderer) {
   const ray = new THREE.Raycaster(), at = new THREE.Vector2(), view = renderer.domElement; let down = null;
   const under = e => { at.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); ray.setFromCamera(at, camera); return ray.intersectObjects(picks)[0]?.object.userData.key; };
   view.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
-  view.addEventListener('pointerup', e => { const tap = down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6; down = null; const key = tap && under(e); if (key && key !== focus) visit(key); });
+  view.addEventListener('pointerup', e => { const tap = down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6; down = null; const key = tap && under(e); if (key && key !== focus) { tour = -1; visit(key); } });
   view.addEventListener('pointermove', e => { if (!e.buttons) view.style.cursor = under(e) ? 'pointer' : 'grab'; });
 }
 function moveCamera(dt, t, now) {
@@ -296,10 +288,10 @@ function moveCamera(dt, t, now) {
   else camera.position.y += Math.sin(t * 0.12) * 0.45 * dt;
 }
 function placeCard() {
-  $('place').hidden = !focus;
+  $('place').hidden = !focus || tour >= 0;
   for (const b of $('places').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.key === focus));
   if (!focus) return;
-  $('place-name').textContent = PLACES[focus].name; $('place-about').textContent = PLACES[focus].about; $('place-who').replaceChildren();
+  $('place-name').textContent = PLACES[focus].name + (PLACES[focus].local ? ` · ${PLACES[focus].local}` : ''); $('place-about').textContent = PLACES[focus].about; $('place-who').replaceChildren();
   const here = whoIsAt(world, focus);
   if (!here.length) item($('place-who'), li => { li.className = 'sub'; li.textContent = 'Nobody is here right now.'; });
   for (const a of here) item($('place-who'), li => li.append(text('strong', '', whoIs(a)), text('span', 'sub', a.model ? `  ${a.model}` : ''), ...(a.task ? [text('div', 'sub', a.task)] : []), text('div', 'sub', doingNow(a))));
@@ -309,11 +301,17 @@ function panel() {
   const now = current(world), step = project.task ? `Task ${project.task}` : project.phase;
   if (now.project && now.project !== showing) load(now.project);
   $('name').textContent = project.name;
-  $('doing').textContent = now.doing; $('last').textContent = now.last ? `Last step: ${now.last}` : '';
+  $('doing').textContent = now.doing; $('detail').textContent = now.detail ? `File: ${now.detail}` : ''; $('last').textContent = now.last ? `Before that: ${now.last}` : '';
+  $('stages').replaceChildren();
+  for (const s of STAGES) item($('stages'), li => { const on = s.key === now.stage; li.className = on ? 'on' : ''; if (on) li.setAttribute('aria-current', 'step'); li.append(text('strong', '', s.name), text('span', 'sub', s.short)); });
+  $('turn').hidden = !!now.stage || now.doing !== 'Waiting for you';
+  $('notes').hidden = !project.next && !project.avoid?.length;
+  $('next-step').textContent = project.next ? `Next: ${project.next}` : ''; $('avoid-title').hidden = !project.avoid?.length;
+  $('avoid').replaceChildren(); for (const x of project.avoid || []) item($('avoid'), li => { li.textContent = x; });
   $('step').textContent = step.length > 140 ? `${step.slice(0, 139).trimEnd()}…` : step;
   document.title = `${project.name}: ${now.doing}`;
   $('chapters').replaceChildren();
-  if (!project.chapters.length) item($('chapters'), li => { li.textContent = 'No chapters here. They are optional.'; });
+  if (!project.chapters.length) item($('chapters'), li => { li.textContent = 'No written plan here. It is optional.'; });
   for (const c of project.chapters) item($('chapters'), li => { li.className = c.done ? 'done' : ''; li.textContent = `${c.done ? '✓' : '○'} ${c.n}. ${c.title}`; });
   const t = project.tasks; $('tasks').textContent = t.todo + t.doing + t.done ? `Tasks: ${t.done} done, ${t.doing} in progress, ${t.todo} to do` : '';
   lamps.forEach((l, i) => { const on = project.chapters.find(c => c.n === i + 1)?.done; l.material.color.set(on ? 0xffc56b : 0x6d5a78); l.material.emissive.set(on ? 0xffa030 : 0); l.material.emissiveIntensity = on ? 1.1 : 0; });
@@ -323,18 +321,19 @@ function panel() {
     const who = whoIs(a);
     li.append(dot, text('strong', '', who), text('span', 'sub', a.model ? `  ${a.model}` : ''));
     if (a.role === 'orchestrator' && a.project) li.append(text('div', 'sub', a.project));
-    if (a.task) li.append(text('div', 'sub', a.task));
-    li.append(text('div', 'sub', `${doingNow(a)} · ${a.calls} step${a.calls === 1 ? '' : 's'}${a.fails ? `, ${a.fails} error${a.fails === 1 ? '' : 's'}` : ''}`));
+    li.append(text('div', 'sub', ROLES[a.role].does));
+    if (a.task) li.append(text('div', 'job', a.task));
+    li.append(text('div', 'job', doingNow(a) + (a.detail ? ` (${a.detail})` : '')), text('div', 'sub', `${a.calls} step${a.calls === 1 ? '' : 's'} so far${a.fails ? `, ${a.fails} problem${a.fails === 1 ? '' : 's'} hit` : ''}`));
   });
   $('log').replaceChildren();
   for (const l of world.log.slice(-8).reverse()) item($('log'), li => { li.textContent = l.text; });
-  placeCard();
+  placeCard(); tourCard();
 }
 // The project on show follows the work, not the folder the chat was opened in.
 let showing = '';
 function load(name = showing) {
   if (demo) return;
-  if (name !== showing) { showing = name; project = { name, chapters: [], tasks: { todo: 0, doing: 0, done: 0 }, phase: '', task: '' }; }
+  if (name !== showing) { showing = name; project = blank(name); }
   fetch(`/project?name=${encodeURIComponent(name)}`).then(r => r.json()).then(p => { if (name === showing) { project = p; dirty = true; } }).catch(() => {});
 }
 const greet = () => { if (renderer && !bodies.has('lead')) makeBody(world.agents.get('lead')); };
@@ -402,9 +401,10 @@ function frame(now) {
     s.m.position.lerpVectors(s.from, s.to, k); s.m.position.y += Math.sin(k * Math.PI) * s.arc; s.m.material.opacity = 1 - k * k;
     if (k >= 1) { scene.remove(s.m); s.m.material.dispose(); sparks.splice(i, 1); }
   }
-  life.update(dt, t, { builder: [...world.agents.values()].some(a => a.role === 'builder' && a.state === 'working') });
-  const d = new Date(), min = d.getMinutes() + d.getSeconds() / 60;
-  for (const [p, hour] of hands) p.rotation.z = -(hour ? (d.getHours() % 12 + min / 60) / 12 : min / 60) * Math.PI * 2;
+  life.update(dt, t, { people: [...bodies.values()].map(b => b.g.position), builder: [...world.agents.values()].some(a => a.role === 'builder' && a.state === 'working') });
+  const seen = bodies.get(lit), helper = seen && seen.role !== 'orchestrator' && !seen.leaving;
+  if (helper) { const to = Math.atan2(seen.g.position.x, seen.g.position.z), gap = Math.atan2(Math.sin(to - beam.rotation.y), Math.cos(to - beam.rotation.y)); beam.rotation.y += gap * (calm ? 1 : Math.min(1, dt * 1.8)); }
+  else if (!calm) beam.rotation.y += dt * 0.25;
   moveCamera(dt, t, now); controls.update(dt); renderer.render(scene, camera); placeLabels();
 }
 if (renderer) renderer.setAnimationLoop(frame);

@@ -13,7 +13,7 @@ Option: $ARGUMENTS
 - **`demo`:** add `--demo` to show a scripted sample run. Tell the user it is not real activity.
 - **`stop`:** run `node "${CLAUDE_PLUGIN_ROOT}/world/server.mjs" --stop`.
 
-The panel shows the project being worked on and the current step. It follows the work, also into another repo, and one world serves every project.
+The panel shows the project being worked on, the current step in everyday words, the stage of the work, and the next step and "do not repeat" notes from `STATUS.md`. Its **Show me how it works** button gives a short tour. It follows the work, also into another repo, and one world serves every project.
 
 The world also opens by itself at session start in a project Roxas has learned or started, unless `ROXAS_WORLD=off` is set.
 

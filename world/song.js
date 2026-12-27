@@ -3,7 +3,7 @@ const MAJOR = [0, 2, 4, 5, 7, 9, 11], LYDIAN = [0, 2, 4, 6, 7, 9, 11], DORIAN = 
 // a and b are chord roots as scale steps, one for each bar. Rhythms are note lengths in beats; a negative length is a rest.
 export const TRACKS = [
   { title: 'Lamps at Dusk', key: 50, scale: MAJOR, bpm: 72, beats: 4, a: [0, 5, 3, 4, 2, 5, 1, 4], b: [3, 4, 2, 5, 3, 1, 4, 4], lead: 'piano', backing: 'roll', rhythms: [[1.5, 0.5, 2], [1, 1, 2], [-1, 1, 1, 1], [3, 1]] },
-  { title: 'The Slow Train', key: 55, scale: MIXO, bpm: 96, beats: 4, a: [0, 0, 6, 3, 0, 0, 3, 4], b: [5, 3, 0, 4, 5, 3, 6, 6], lead: 'flute', backing: 'chug', brush: true, rhythms: [[1, 0.5, 0.5, 2], [1.5, 1.5, 1], [-0.5, 0.5, 1, 2], [2, 1, 1]] },
+  { title: 'The Slow Jeepney', key: 55, scale: MIXO, bpm: 96, beats: 4, a: [0, 0, 6, 3, 0, 0, 3, 4], b: [5, 3, 0, 4, 5, 3, 6, 6], lead: 'flute', backing: 'chug', brush: true, rhythms: [[1, 0.5, 0.5, 2], [1.5, 1.5, 1], [-0.5, 0.5, 1, 2], [2, 1, 1]] },
   { title: 'Paper Boats', key: 53, scale: MAJOR, bpm: 96, beats: 3, a: [0, 4, 5, 2, 3, 0, 1, 4], b: [5, 2, 3, 0, 5, 1, 4, 4], lead: 'box', backing: 'waltz', rhythms: [[2, 1], [1, 1, 1], [1.5, 0.5, 1], [3]] },
   { title: 'Workshop Rain', key: 57, scale: DORIAN, bpm: 84, beats: 4, a: [0, 3, 0, 6, 0, 3, 2, 4], b: [2, 6, 3, 0, 2, 6, 4, 4], lead: 'pluck', backing: 'drops', brush: true, rhythms: [[0.5, 0.5, 1, 2], [-0.5, 1, 0.5, 1, 1], [1, 1, -1, 1], [2, 2]] },
   { title: 'Above the Clouds', key: 51, scale: LYDIAN, bpm: 60, beats: 4, a: [0, 1, 0, 4, 5, 1, 2, 1], b: [5, 2, 1, 0, 3, 1, 4, 4], lead: 'flute', backing: 'glass', rhythms: [[3, 1], [2, 2], [-1, 3], [1, 1, 2]] },

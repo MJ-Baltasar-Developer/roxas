@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/images/logo.svg" width="128" alt="Roxas logo: a clock setting like the sun behind a floating island">
+<img src="docs/images/logo.svg" width="128" alt="Roxas logo: a parol, the Filipino star lantern, glowing over a bay at sunset">
 
 # Roxas
 
@@ -14,7 +14,7 @@
 
 </div>
 
-![The Roxas world with sample activity: the lead stands at the clock tower while two builders, a scout, and an evaluator work around the island](docs/images/working.png)
+![The Roxas island with sample activity: two builders at the forge, Silim by the lighthouse, and a panel that shows the Build stage](docs/images/working.png)
 
 ## What it does
 
@@ -22,7 +22,8 @@
 - **Connects repos.** It maps how several repos depend on each other, so you know what else to check when one changes.
 - **Picks up where you left off.** It finds unfinished work across those repos and suggests the next step.
 - **Plans before building.** For new work, it goes from problem to plan to tested sprints to an independent review. You approve each stage.
-- **Shows the work live.** A local 3D island shows each agent as it works.
+- **Remembers for next time.** One page keeps what is finished, what comes next, and what not to try again, so a new chat can carry on.
+- **Shows the work live.** A local 3D island shows each helper and what it is doing, in everyday words.
 
 ## Install
 
@@ -125,9 +126,18 @@ To change a model, edit `agents/<name>.md`.
 
 The world opens by itself when you start or resume a session in a project Roxas knows. You can also open it with `/roxas:world`.
 
-![The Roxas world at rest: Silim sits at the edge of the island, waiting](docs/images/resting.png)
+The island sits in a bay at sunset, inspired by Manila Bay. It has nipa-roofed huts, a jeepney on the ring road, bangka boats, fiesta flags, and star lanterns called *parol*.
 
-Your main chat appears as **Silim**, an original character named after *takipsilim*, the Filipino word for twilight. He sits at the island's edge with a chili ice cream while he waits for you, and gears up when there is work to do. After ten quiet minutes, or when you close the chat, he falls asleep beside his lantern until you return. Other chats leave the island when you close them. His helpers are hooded figures, each with their own hood, markings, and height. They arrive gray and gain color as they work, and their color and tool show their role. Visitors, such as Claude Code's built-in agents, come without hoods.
+![The Roxas island at rest: Silim sits by the water with a cup of taho](docs/images/resting.png)
+
+**What it tells you**
+
+- **What is happening now**, in everyday words, such as "Builder: Changing a screen". The exact file name is in small print.
+- **Which stage the work is in:** Understand, Plan, Build, Check, or Remember. The stage is worked out from the steps Roxas sees, so treat it as a good guess. When it is your turn, it says so.
+- **What Roxas remembers:** the next step and what not to try again, from the project's `STATUS.md`.
+- **How it works:** press **Show me how it works** for a short tour of the five stages.
+
+Your main chat appears as **Silim**, an original character named after *takipsilim*, the Filipino word for twilight. He sits by the water with a cup of taho while he waits for you, and puts on his salakot, a woven hat, when there is work to do. After ten quiet minutes, or when you close the chat, he falls asleep beside his lantern until you return. Other chats leave the island when you close them. His helpers wear woven hats with a band in their role's color, and carry a tool for their job. They arrive gray and gain color as they work. Visitors, such as Claude Code's built-in agents, come without hats. The lighthouse turns its light toward the helper that moved last.
 
 The soundtrack is original: six pieces, composed anew each time they play and shuffled so they do not loop. It starts at your first click, fills in as more helpers work, and has volume and Next controls. If your system asks for reduced motion, the scenery stays still.
 
@@ -141,6 +151,7 @@ Click a place, such as the Forge or the Library, to fly there. You see who is wo
 
 - The world runs only on your computer, at `127.0.0.1`, and uses no tokens.
 - It records activity only while it is open: agent names, models, tool names, file names, the name of the project folder being worked in, and short labels for tasks and steps, such as "Run the tests". It never records prompts, commands, or file contents.
+- The panel also reads the project's own `docs/roxas` pages to show its progress, next step, and what not to try again. Keep that in mind when you share your screen.
 - That record is deleted when the world closes normally. Maps of connected repos are kept.
 
 ## Settings

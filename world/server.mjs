@@ -69,7 +69,7 @@ const id = createHash('sha256').update(`${process.pid}-${Date.now()}-${Math.rand
 const index = readFileSync(join(here, 'index.html'), 'utf8').replace(/\r\n/g, '\n');
 const map = index.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1];
 const csp = `default-src 'none'; script-src 'self' 'sha256-${createHash('sha256').update(map).digest('base64')}'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'`;
-const files = { '/app.js': 'app.js', '/state.js': 'state.js', '/demo.js': 'demo.js', '/life.js': 'life.js', '/lead.js': 'lead.js', '/people.js': 'people.js', '/song.js': 'song.js', '/music.js': 'music.js', '/three.module.js': 'vendor/three.module.js', '/three.core.js': 'vendor/three.core.js', '/OrbitControls.js': 'vendor/OrbitControls.js' };
+const files = { '/app.js': 'app.js', '/state.js': 'state.js', '/demo.js': 'demo.js', '/life.js': 'life.js', '/island.js': 'island.js', '/lead.js': 'lead.js', '/people.js': 'people.js', '/song.js': 'song.js', '/music.js': 'music.js', '/three.module.js': 'vendor/three.module.js', '/three.core.js': 'vendor/three.core.js', '/OrbitControls.js': 'vendor/OrbitControls.js' };
 
 const clients = new Set(), known = [project, ...(replaced && old.project ? [old.project] : [])];
 let recent = [], offset = 0, tail = '', lastSeen = Date.now();
@@ -116,7 +116,7 @@ const server = http.createServer((req, res) => {
   if (path === '/viewers') return send('text/plain', String(clients.size));
   if (path === '/project') {
     const name = new URL(req.url, 'http://x').searchParams.get('name'), dir = name ? findProject(name, known) : project;
-    return send('application/json', JSON.stringify(dir ? readProject(dir) : { name, chapters: [], tasks: { todo: 0, doing: 0, done: 0 }, phase: '', task: '' }));
+    return send('application/json', JSON.stringify(dir ? readProject(dir) : { name, chapters: [], tasks: { todo: 0, doing: 0, done: 0 }, phase: '', task: '', next: '', avoid: [] }));
   }
   if (path === '/events') {
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', 'cross-origin-resource-policy': 'same-origin' });
